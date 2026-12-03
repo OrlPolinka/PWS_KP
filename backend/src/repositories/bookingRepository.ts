@@ -69,7 +69,6 @@ export class BookingRepository {
   static async create(data: {
     schedule_id: string;
     client_id: string;
-    membership_id: string;
     class_date: string;
   }): Promise<Booking> {
     const client = await getTransactionClient();
@@ -110,38 +109,37 @@ export class BookingRepository {
       }
 
       const membershipResult = await client.query(
-        `SELECT m.id, m.client_id, m.status, m.start_date, m.end_date, m.remaining_visits,
-                (m.start_date <= $3::date AND m.end_date >= $3::date) AS date_valid,
-                (mt.dance_style_id IS NULL OR mt.dance_style_id = $4) AS style_valid
+        `SELECT m.id, m.remaining_visits
          FROM memberships m
          JOIN membership_types mt ON mt.id = m.membership_type_id
-         WHERE m.id = $1 AND m.client_id = $2
+         WHERE m.client_id = $1
+           AND m.status = 'active'
+           AND m.start_date <= $2::date
+           AND m.end_date >= $2::date
+           AND (mt.dance_style_id IS NULL OR mt.dance_style_id = $3)
+           AND (
+             m.remaining_visits IS NULL
+             OR m.remaining_visits > (
+               SELECT COUNT(*)::int
+               FROM bookings b
+               WHERE b.membership_id = m.id AND b.status = 'booked'
+             )
+           )
+         ORDER BY m.purchase_date ASC, m.id ASC
+         LIMIT 1
          FOR UPDATE OF m`,
-        [data.membership_id, data.client_id, data.class_date, schedule.dance_style_id]
+        [data.client_id, data.class_date, schedule.dance_style_id]
       );
       const membership = membershipResult.rows[0];
-      if (!membership) throw new Error('Membership not found');
-      if (membership.status !== 'active') throw new Error('Membership is not active');
-      if (!membership.date_valid) throw new Error('Membership is not valid on the selected class date');
-      if (!membership.style_valid) throw new Error('Membership does not cover this dance style');
-
-      const [reservedVisitsResult, capacityResult] = await Promise.all([
-        client.query(
-          `SELECT COUNT(*)::int AS count FROM bookings
-           WHERE membership_id = $1 AND status = 'booked'`,
-          [data.membership_id]
-        ),
-        client.query(
-          `SELECT COUNT(*)::int AS count FROM bookings
-           WHERE schedule_id = $1 AND class_date = $2::date AND status <> 'cancelled'`,
-          [data.schedule_id, data.class_date]
-        ),
-      ]);
-
-      const reservedVisits = reservedVisitsResult.rows[0].count as number;
-      if (membership.remaining_visits !== null && reservedVisits >= Number(membership.remaining_visits)) {
-        throw new Error('No remaining visits on this membership');
+      if (!membership) {
+        throw new Error('No active membership with available visits for the selected date and dance style');
       }
+
+      const capacityResult = await client.query(
+        `SELECT COUNT(*)::int AS count FROM bookings
+         WHERE schedule_id = $1 AND class_date = $2::date AND status <> 'cancelled'`,
+        [data.schedule_id, data.class_date]
+      );
       if (Number(capacityResult.rows[0].count) >= Number(schedule.max_capacity)) {
         throw new Error('Class is fully booked');
       }
@@ -150,7 +148,7 @@ export class BookingRepository {
         `INSERT INTO bookings (schedule_id, client_id, membership_id, class_date, class_start, class_end)
          VALUES ($1, $2, $3, $4::date, $4::date + $5::time, $4::date + $6::time)
          RETURNING *`,
-        [data.schedule_id, data.client_id, data.membership_id, data.class_date, schedule.start_time, schedule.end_time]
+        [data.schedule_id, data.client_id, membership.id, data.class_date, schedule.start_time, schedule.end_time]
       );
 
       await client.query('COMMIT');
@@ -314,6 +312,9 @@ export class BookingRepository {
       if (!booking.attendance_open) {
         throw new Error('Прошло более 3 часов после окончания занятия. Отметить посещение больше нельзя.');
       }
+      if (isPresent && booking.remaining_visits !== null && booking.remaining_visits <= 0) {
+        throw new Error('На абонементе не осталось посещений.');
+      }
 
       await client.query(
         `INSERT INTO attendance (booking_id, trainer_id, is_present)
@@ -323,13 +324,10 @@ export class BookingRepository {
       let remainingVisits = booking.remaining_visits;
       if (isPresent && remainingVisits !== null) {
         const membershipResult = await client.query(
-          `UPDATE memberships
-           SET remaining_visits = remaining_visits - 1
-           WHERE id = $1 AND remaining_visits > 0
-           RETURNING remaining_visits`,
+          'SELECT remaining_visits FROM memberships WHERE id = $1',
           [booking.membership_id]
         );
-        if (!membershipResult.rowCount) throw new Error('На абонементе не осталось посещений.');
+        if (!membershipResult.rowCount) throw new Error('Membership not found');
         remainingVisits = membershipResult.rows[0].remaining_visits;
       }
       await client.query(
@@ -395,14 +393,8 @@ export class BookingRepository {
       if (!booking.attendance_open) {
         throw new Error('Прошло более 3 часов после окончания занятия. Отметить посещение больше нельзя.');
       }
-      if (booking.remaining_visits !== null) {
-        const membershipResult = await client.query(
-          `UPDATE memberships
-           SET remaining_visits = remaining_visits - 1
-           WHERE id = $1 AND remaining_visits > 0`,
-          [booking.membership_id]
-        );
-        if (!membershipResult.rowCount) throw new Error('На абонементе не осталось посещений.');
+      if (booking.remaining_visits !== null && booking.remaining_visits <= 0) {
+        throw new Error('На абонементе не осталось посещений.');
       }
 
       await client.query(

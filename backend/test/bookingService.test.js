@@ -2,7 +2,6 @@ const assert = require('node:assert/strict');
 const { afterEach, test } = require('node:test');
 const {
   BookingRepository,
-  MembershipRepository,
   ScheduleRepository,
   UserRepository,
 } = require('../src/repositories');
@@ -40,7 +39,6 @@ function setupBooking(overrides = {}) {
   const data = {
     schedule_id: 'schedule-id',
     client_id: 'client-id',
-    membership_id: 'membership-id',
     class_date: classDate,
     ...overrides,
   };
@@ -53,21 +51,12 @@ function setupBooking(overrides = {}) {
     dance_style_id: 7,
     ...overrides.schedule,
   };
-  const membership = {
-    client_id: data.client_id,
-    status: 'active',
-    date_valid: true,
-    visits_valid: true,
-    style_valid: true,
-    ...overrides.membership,
-  };
   const booking = { id: 'booking-id', status: 'booked' };
   const calls = { create: 0 };
 
   stub(UserRepository, 'findById', async () => ({ id: data.client_id, role: 'client' }));
   stub(ScheduleRepository, 'findById', async () => schedule);
   stub(ScheduleRepository, 'checkCapacity', async () => ({ current: 0, max: 10 }));
-  stub(MembershipRepository, 'findForBooking', async () => membership);
   stub(BookingRepository, 'findByClientAndSchedule', async () => null);
   stub(BookingRepository, 'hasOverlappingBooking', async () => false);
   stub(BookingRepository, 'create', async (received) => {
@@ -76,7 +65,7 @@ function setupBooking(overrides = {}) {
     return booking;
   });
 
-  return { data, schedule, membership, booking, calls };
+  return { data, schedule, booking, calls };
 }
 
 test('createBooking delegates a valid future booking and returns the saved row', async () => {
@@ -125,26 +114,6 @@ test('createBooking rejects a class that has already started', async () => {
   });
 
   await assert.rejects(BookingService.createBooking(data), /Cannot book a class in the past/);
-});
-
-test('createBooking rejects memberships that are inactive, out of date, depleted, or for another style', async (t) => {
-  const cases = [
-    [{ status: 'paused' }, /Membership is not active/],
-    [{ date_valid: false }, /Membership is not valid/],
-    [{ visits_valid: false }, /No remaining visits/],
-    [{ style_valid: false }, /does not cover this dance style/],
-  ];
-
-  for (const [membership, expectedError] of cases) {
-    await t.test(expectedError.source, async () => {
-      const { data } = setupBooking({ membership });
-      await assert.rejects(BookingService.createBooking(data), expectedError);
-    });
-    for (const { target, method, original } of originalMethods.values()) {
-      target[method] = original;
-    }
-    originalMethods.clear();
-  }
 });
 
 test('createBooking prevents duplicate, overlapping, and over-capacity bookings', async (t) => {

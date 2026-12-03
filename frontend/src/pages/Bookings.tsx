@@ -42,7 +42,6 @@ const BookingsPage = () => {
   const [myBookings, setMyBookings] = useState<Booking[]>([]);
   const [availableSchedules, setAvailableSchedules] = useState<ScheduleListItem[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
-  const [selectedMembershipId, setSelectedMembershipId] = useState('');
   const [selectedDates, setSelectedDates] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState('');
@@ -86,7 +85,6 @@ const BookingsPage = () => {
       setMyBookings(bookingsRes.data);
       setAvailableSchedules(schedulesRes.data.filter((s: ScheduleListItem) => s.status === 'scheduled'));
       setMemberships(membershipsRes.data.filter((membership: Membership) => membership.status === 'active'));
-      setSelectedMembershipId((current) => current || membershipsRes.data.find((membership: Membership) => membership.status === 'active')?.id || '');
       setDataError('');
     } catch (error) {
       setDataError(getApiError(error, 'Не удалось загрузить бронирования, расписание или абонементы.'));
@@ -114,9 +112,7 @@ const BookingsPage = () => {
       return;
     }
     const applicableMemberships = getApplicableMemberships(schedule);
-    const selectedMembership = applicableMemberships.find((membership) => membership.id === selectedMembershipId)
-      || applicableMemberships[0];
-    if (!selectedMembership) {
+    if (applicableMemberships.length === 0) {
       setBookingError('Нет активного абонемента, подходящего для выбранной даты и занятия.');
       return;
     }
@@ -125,7 +121,6 @@ const BookingsPage = () => {
     try {
       await api.post('/bookings', {
         schedule_id: scheduleId,
-        membership_id: selectedMembership.id,
         class_date: classDate,
       });
       await fetchData();
@@ -302,6 +297,11 @@ const BookingsPage = () => {
             </div>
           )}
           {bookingError && <p role="alert" className="card mb-4 border-error text-error">{bookingError}</p>}
+          {memberships.length > 0 && (
+            <p className="mb-4 text-sm text-textSecondary">
+              Если у вас несколько абонементов, занятие спишется с самого старого подходящего активного абонемента.
+            </p>
+          )}
           <div className="mb-4 grid grid-cols-1 gap-3 border-y border-surface2 py-4 sm:grid-cols-2">
             <label className="text-sm">Поиск по занятию, тренеру или залу<input className="input mt-1" value={scheduleSearch} onChange={(event) => setScheduleSearch(event.target.value)} /></label>
             <p className="text-xs text-textSecondary sm:col-span-2">Поиск и выбранные фильтры применяются одновременно, поэтому несовпадающие условия могут дать пустой результат.</p>
@@ -365,11 +365,6 @@ const BookingsPage = () => {
               ))
             )}
           </div>
-          {memberships.length > 1 && <label className="mt-4 block max-w-md text-sm">Использовать абонемент
-            <select className="input mt-1" value={selectedMembershipId} onChange={(event) => setSelectedMembershipId(event.target.value)}>
-              {memberships.map((membership) => <option key={membership.id} value={membership.id}>{membership.membership_type?.name || 'Абонемент'} · до {formatDate(membership.end_date)}</option>)}
-            </select>
-          </label>}
         </div>
       </div>
     </div>

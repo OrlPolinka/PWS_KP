@@ -29,25 +29,70 @@ export class PaymentRepository {
     visitCount: number | null,
     description: string | null
   ) {
-    const result = await query(
-      `INSERT INTO payments (user_id, amount, currency, status, provider, description, metadata)
-       VALUES ($1, $2, $3, 'pending', $4, $5, $6)
-       RETURNING id`,
-      [
-        userId,
-        amount,
-        currency,
-        provider,
-        description,
-        JSON.stringify({
-          membership_type_id: membershipTypeId,
-          price_byn: priceByn.toFixed(2),
-          duration_days: durationDays,
-          visit_count: visitCount,
-        }),
-      ]
-    );
-    return result.rows[0] as { id: string };
+    const client = await getTransactionClient();
+    try {
+      await client.query('BEGIN');
+      const userResult = await client.query(
+        'SELECT id FROM users WHERE id = $1 FOR UPDATE',
+        [userId]
+      );
+      if (!userResult.rowCount) throw new Error('Active client account required');
+
+      const membershipResult = await client.query(
+        `SELECT id
+         FROM memberships
+         WHERE client_id = $1
+           AND status = 'active'
+           AND start_date <= CURRENT_DATE
+           AND end_date >= CURRENT_DATE
+           AND (remaining_visits IS NULL OR remaining_visits > 0)
+         LIMIT 1`,
+        [userId]
+      );
+      if (membershipResult.rowCount) {
+        throw new Error('У вас уже есть действующий абонемент. Новый можно приобрести после окончания срока или использования занятий.');
+      }
+
+      const pendingPaymentResult = await client.query(
+        `SELECT id
+         FROM payments
+         WHERE user_id = $1
+           AND status = 'pending'
+           AND provider IN ('stripe', 'mock')
+           AND metadata ? 'membership_type_id'
+         LIMIT 1`,
+        [userId]
+      );
+      if (pendingPaymentResult.rowCount) {
+        throw new Error('У вас уже есть незавершенная оплата абонемента. Дождитесь ее завершения.');
+      }
+
+      const result = await client.query(
+        `INSERT INTO payments (user_id, amount, currency, status, provider, description, metadata)
+         VALUES ($1, $2, $3, 'pending', $4, $5, $6)
+         RETURNING id`,
+        [
+          userId,
+          amount,
+          currency,
+          provider,
+          description,
+          JSON.stringify({
+            membership_type_id: membershipTypeId,
+            price_byn: priceByn.toFixed(2),
+            duration_days: durationDays,
+            visit_count: visitCount,
+          }),
+        ]
+      );
+      await client.query('COMMIT');
+      return result.rows[0] as { id: string };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   static async setCheckoutSession(paymentId: string, sessionId: string): Promise<void> {
@@ -112,6 +157,27 @@ export class PaymentRepository {
       }
 
       if (status === 'succeeded') {
+        const userResult = await client.query(
+          'SELECT id FROM users WHERE id = $1 FOR UPDATE',
+          [payment.user_id]
+        );
+        if (!userResult.rowCount) throw new Error('Payment client no longer exists');
+
+        const existingMembershipResult = await client.query(
+          `SELECT id
+           FROM memberships
+           WHERE client_id = $1
+             AND status = 'active'
+             AND start_date <= CURRENT_DATE
+             AND end_date >= CURRENT_DATE
+             AND (remaining_visits IS NULL OR remaining_visits > 0)
+           LIMIT 1`,
+          [payment.user_id]
+        );
+        if (existingMembershipResult.rowCount) {
+          throw new Error('Нельзя активировать второй действующий абонемент. Требуется проверить платеж.');
+        }
+
         if (provider === 'stripe') {
           if (
             amountInMinorUnits !== Math.round(Number(payment.amount) * 100) ||

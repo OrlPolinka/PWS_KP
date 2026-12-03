@@ -73,11 +73,10 @@ export class BookingController {
   static async createBooking(req: Request, res: Response) {
     try {
       const client_id = req.user!.userId;
-      const { schedule_id, membership_id, class_date } = req.body;
+      const { schedule_id, class_date } = req.body;
       const booking = await BookingService.createBooking({
         client_id,
         schedule_id,
-        membership_id,
         class_date,
       });
       

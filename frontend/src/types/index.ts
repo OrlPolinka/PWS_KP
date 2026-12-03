@@ -138,6 +138,7 @@ export interface Membership {
   membership_type_id: number;
   membership_type_name?: string;
   membership_dance_style_id?: number | null;
+  purchase_date: string;
   start_date: string;
   end_date: string;
   remaining_visits: number | null;

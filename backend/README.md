@@ -105,7 +105,7 @@ Copy the `whsec_...` value printed by Stripe CLI into `STRIPE_WEBHOOK_SECRET`. T
 
 Clients can request a membership extension within 10 days after expiry. Unlimited memberships request extra days; visit-limited memberships request extra classes and receive a fresh validity period when approved. Administrators review requests at `/membership-extension-requests`; approving or rejecting a request sends the client a notification. Apply `20261017_membership_extension_requests.sql` before using this feature on an existing database.
 
-Clients can find their unique number and downloadable QR code in **Мой QR-код**. Trainers can select one of their own classes and one of the matching dates on **Посещаемость**, review the roster, and mark a visit by client number or QR scan. Present visits are recorded and decrement a limited membership; no-shows are recorded without decrementing. Attendance can be marked or corrected until three hours after a class ends; unmarked bookings are then automatically recorded as no-shows. QR scanning uses a cross-browser scanner and requires camera permission plus HTTPS (localhost is also supported).
+Clients can find their unique number and downloadable QR code in **Мой QR-код**. Only one usable active membership may be held at a time; a new one can be purchased after the current membership expires or its visits are used. At booking time, the backend assigns the oldest suitable active membership by purchase date, accounting for visit limits and already booked classes; attendance is charged to that membership. Trainers can select one of their own classes and one of the matching dates on **Посещаемость**, review the roster, and mark a visit by client number or QR scan. Present visits are recorded and decrement a limited membership; no-shows are recorded without decrementing. Attendance can be marked or corrected until three hours after a class ends; unmarked bookings are then automatically recorded as no-shows. QR scanning uses a cross-browser scanner and requires camera permission plus HTTPS (localhost is also supported).
 
 All authenticated users can open **Личный кабинет** from their avatar or the floating account button to update their name, email, phone, profile photo, and password. Profile fields are validated by the backend; photos are limited to JPEG, PNG, or WebP up to 5 MB. Password-based accounts must provide their current password when changing it; Google-only accounts can set their first password without one.
 
@@ -145,6 +145,25 @@ Production build:
 ```bash
 npm run build
 npm start
+```
+
+## Tests
+
+Run the backend unit tests, including CRUD and validation coverage:
+```bash
+npm test
+```
+
+The local load test sends concurrent requests to the health endpoint by default. Start the backend first, then run:
+```bash
+npm run test:load
+```
+
+The load-test target must use HTTP on loopback (`localhost`, `127.0.0.1`, or `::1`). Configure request count, concurrency, latency limit, or the endpoint with `LOAD_TEST_REQUESTS`, `LOAD_TEST_CONCURRENCY`, `LOAD_TEST_P95_LIMIT_MS`, and `LOAD_TEST_URL`. For example, in PowerShell:
+```powershell
+$env:LOAD_TEST_REQUESTS = "1000"
+$env:LOAD_TEST_CONCURRENCY = "50"
+npm run test:load
 ```
 
 ## API Endpoints

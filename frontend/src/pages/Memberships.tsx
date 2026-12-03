@@ -33,6 +33,7 @@ const MembershipsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [membershipTypes, setMembershipTypes] = useState<MembershipType[]>([]);
   const [myMemberships, setMyMemberships] = useState<Membership[]>([]);
+  const [selectedMembership, setSelectedMembership] = useState<Membership | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -391,6 +392,18 @@ const MembershipsPage = () => {
       (!visitPolicy || (visitPolicy === 'unlimited' ? type.visit_count == null : type.visit_count != null)) &&
       (user?.role !== 'admin' || typeStatus === 'all' || (typeStatus === 'active' ? type.is_active : !type.is_active));
   });
+  const hasUnspentActiveMembership = user?.role === 'client' && myMemberships.some((membership) =>
+    (membership.display_status || membership.status) === 'active' &&
+    membership.start_date.slice(0, 10) <= today &&
+    membership.end_date.slice(0, 10) >= today &&
+    (membership.remaining_visits === null || membership.remaining_visits > 0)
+  );
+  const getRemainingDays = (membership: Membership) => {
+    if (membership.status !== 'active') return 0;
+    const endDate = Date.parse(`${membership.end_date.slice(0, 10)}T00:00:00Z`);
+    const todayDate = Date.parse(`${today}T00:00:00Z`);
+    return Math.max(0, Math.floor((endDate - todayDate) / 86_400_000) + 1);
+  };
 
   if (loading) {
     return <div className="text-center py-8">Загрузка...</div>;
@@ -533,6 +546,40 @@ const MembershipsPage = () => {
         </div>
       )}
 
+      {selectedMembership && (
+        <Modal
+          title={selectedMembership.membership_type?.name || selectedMembership.membership_type_name || 'Абонемент'}
+          onClose={() => setSelectedMembership(null)}
+        >
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-textSecondary">Дата покупки</dt>
+              <dd className="text-right">{formatDate(selectedMembership.purchase_date)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-textSecondary">Начало действия</dt>
+              <dd className="text-right">{formatDate(selectedMembership.start_date)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-textSecondary">Действует до</dt>
+              <dd className="text-right">{formatDate(selectedMembership.end_date)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-textSecondary">Осталось дней</dt>
+              <dd className="text-right">{getRemainingDays(selectedMembership)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-textSecondary">Осталось занятий</dt>
+              <dd className="text-right">
+                {selectedMembership.remaining_visits === null
+                  ? 'Без ограничений'
+                  : selectedMembership.remaining_visits}
+              </dd>
+            </div>
+          </dl>
+        </Modal>
+      )}
+
       {formOpen && user?.role === 'admin' && <Modal title={editingId ? 'Изменить тип' : 'Новый тип абонемента'} onClose={() => setFormOpen(false)}>
         <form onSubmit={saveType} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="text-sm">Название<input required maxLength={100} className="input mt-1" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
@@ -593,6 +640,13 @@ const MembershipsPage = () => {
                     </div>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMembership(membership)}
+                  className="mt-4 text-sm text-primary hover:underline"
+                >
+                  Подробнее об абонементе
+                </button>
                 {user?.role === 'client' &&
                   (membership.display_status || membership.status) === 'expired' &&
                   membership.extension_request_status !== 'pending' && (
@@ -617,6 +671,11 @@ const MembershipsPage = () => {
 
       <div>
         <h2 className="text-xl font-bold mb-4">Доступные абонементы</h2>
+        {hasUnspentActiveMembership && (
+          <p role="status" className="card mb-4 border-primary text-textSecondary">
+            У вас есть действующий абонемент. Новый можно приобрести после окончания срока или использования занятий.
+          </p>
+        )}
         <div className="mb-4 grid grid-cols-1 gap-3 border-y border-surface2 py-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm">Поиск по названию или описанию<input className="input mt-1" value={typeSearch} onChange={(event) => setTypeSearch(event.target.value)} /></label>
           <div className="grid grid-cols-2 gap-3"><label className="text-sm">Цена от<NumericInput min={0} max={priceTo || undefined} className="input mt-1" value={priceFrom} onChange={(event) => setPriceFrom(event.target.value)} /></label><label className="text-sm">Цена до<NumericInput min={priceFrom || 0} className="input mt-1" value={priceTo} onChange={(event) => setPriceTo(event.target.value)} /></label></div>
@@ -665,10 +724,14 @@ const MembershipsPage = () => {
               {user?.role === 'client' && type.is_active && (
                 <button
                   onClick={() => void startCheckout(type.id)}
-                  disabled={checkoutTypeId !== null}
+                  disabled={checkoutTypeId !== null || hasUnspentActiveMembership}
                   className="btn btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {checkoutTypeId === type.id ? 'Подготовка оплаты...' : `Оплатить (${type.price} BYN)`}
+                  {checkoutTypeId === type.id
+                    ? 'Подготовка оплаты...'
+                    : hasUnspentActiveMembership
+                      ? 'Уже есть действующий абонемент'
+                      : `Оплатить (${type.price} BYN)`}
                 </button>
               )}
             </div>

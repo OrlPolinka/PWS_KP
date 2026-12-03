@@ -1,4 +1,4 @@
-import { BookingRepository, ScheduleRepository, MembershipRepository, TrainerRepository, UserRepository } from '../repositories';
+import { BookingRepository, ScheduleRepository, TrainerRepository, UserRepository } from '../repositories';
 import { Booking } from '../types';
 
 export class BookingService {
@@ -89,7 +89,6 @@ export class BookingService {
   static async createBooking(data: {
     schedule_id: string;
     client_id: string;
-    membership_id: string;
     class_date: string;
   }): Promise<Booking> {
     const user = await UserRepository.findById(data.client_id);
@@ -124,36 +123,6 @@ export class BookingService {
     const requestedStart = new Date(`${data.class_date}T${schedule.start_time}`);
     if (requestedStart.getTime() <= Date.now()) {
       throw new Error('Cannot book a class in the past');
-    }
-
-    const membership = await MembershipRepository.findForBooking(
-      data.membership_id,
-      data.client_id,
-      data.class_date,
-      schedule.dance_style_id
-    );
-    if (!membership) {
-      throw new Error('Membership not found');
-    }
-
-    if (membership.client_id !== data.client_id) {
-      throw new Error('Membership does not belong to this client');
-    }
-
-    if (membership.status !== 'active') {
-      throw new Error('Membership is not active');
-    }
-
-    if (!membership.date_valid) {
-      throw new Error('Membership is not valid on the selected class date');
-    }
-
-    if (!membership.visits_valid) {
-      throw new Error('No remaining visits on this membership');
-    }
-
-    if (!membership.style_valid) {
-      throw new Error('Membership does not cover this dance style');
     }
 
     const existingBooking = await BookingRepository.findByClientAndSchedule(

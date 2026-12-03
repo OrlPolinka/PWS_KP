@@ -282,7 +282,7 @@ export class MembershipRepository {
       await client.query('BEGIN');
 
       const requestResult = await client.query(
-        `SELECT mer.*, m.end_date, m.status AS membership_status, mt.duration_days
+        `SELECT mer.*, m.client_id, m.end_date, m.status AS membership_status, mt.duration_days
          FROM membership_extension_requests mer
          JOIN memberships m ON m.id = mer.membership_id
          JOIN membership_types mt ON mt.id = m.membership_type_id
@@ -295,6 +295,40 @@ export class MembershipRepository {
       if (request.status !== 'pending') throw new Error('Запрос уже рассмотрен.');
 
       if (status === 'approved') {
+        const userResult = await client.query(
+          'SELECT id FROM users WHERE id = $1 FOR UPDATE',
+          [request.client_id]
+        );
+        if (!userResult.rowCount) throw new Error('Клиент для продления абонемента не найден.');
+
+        const purchaseStateResult = await client.query(
+          `SELECT
+             EXISTS (
+               SELECT 1 FROM memberships
+               WHERE client_id = $1
+                 AND id <> $2
+                 AND status = 'active'
+                 AND start_date <= CURRENT_DATE
+                 AND end_date >= CURRENT_DATE
+                 AND (remaining_visits IS NULL OR remaining_visits > 0)
+             ) AS has_other_active_membership,
+             EXISTS (
+               SELECT 1 FROM payments
+               WHERE user_id = $1
+                 AND status = 'pending'
+                 AND provider IN ('stripe', 'mock')
+                 AND metadata ? 'membership_type_id'
+             ) AS has_pending_membership_payment`,
+          [request.client_id, request.membership_id]
+        );
+        const purchaseState = purchaseStateResult.rows[0];
+        if (purchaseState.has_other_active_membership) {
+          throw new Error('Нельзя продлить абонемент, пока у клиента действует другой абонемент.');
+        }
+        if (purchaseState.has_pending_membership_payment) {
+          throw new Error('Нельзя продлить абонемент, пока у клиента есть незавершенная оплата нового абонемента.');
+        }
+
         const eligibleResult = await client.query(
           `SELECT (end_date < CURRENT_DATE
                    AND end_date >= CURRENT_DATE - INTERVAL '10 days'

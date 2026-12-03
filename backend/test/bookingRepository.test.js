@@ -9,6 +9,48 @@ afterEach(() => {
   database.getTransactionClient = originalGetTransactionClient;
 });
 
+function nextWeekday(weekday) {
+  const date = new Date();
+  const today = date.getUTCDay() || 7;
+  const offset = (weekday - today + 7) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function installBookingCreationClient(membershipRows = [{ id: 'oldest-membership' }], dayOfWeek = 1) {
+  const calls = [];
+  database.getTransactionClient = async () => ({
+    async query(text, params) {
+      calls.push({ text, params });
+      if (text.startsWith('SELECT id FROM users')) return { rows: [{ id: 'client-id' }], rowCount: 1 };
+      if (text.startsWith('SELECT id, dance_style_id')) {
+        return {
+          rows: [{
+            id: 'schedule-id',
+            dance_style_id: 7,
+            day_of_week: dayOfWeek,
+            start_time: '23:59:00',
+            end_time: '23:59:59',
+            max_capacity: 10,
+            status: 'scheduled',
+          }],
+          rowCount: 1,
+        };
+      }
+      if (text.startsWith('SELECT m.id, m.remaining_visits')) return { rows: membershipRows, rowCount: membershipRows.length };
+      if (text.startsWith('SELECT COUNT(*)::int AS count FROM bookings')) {
+        return { rows: [{ count: 0 }], rowCount: 1 };
+      }
+      if (text.startsWith('INSERT INTO bookings')) {
+        return { rows: [{ id: 'booking-id', membership_id: params[2] }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release() {},
+  });
+  return calls;
+}
+
 function installFakeClient(rows, options = {}) {
   const calls = [];
   const client = {
@@ -31,6 +73,39 @@ function installFakeClient(rows, options = {}) {
   database.getTransactionClient = async () => client;
   return calls;
 }
+
+test('create assigns the oldest eligible membership and counts existing bookings as reserved visits', async () => {
+  const date = nextWeekday(1);
+  const calls = installBookingCreationClient([{ id: 'oldest-membership' }], 1);
+
+  const result = await BookingRepository.create({
+    schedule_id: 'schedule-id',
+    client_id: 'client-id',
+    class_date: date,
+  });
+
+  const membershipQuery = calls.find((call) => call.text.startsWith('SELECT m.id, m.remaining_visits'));
+  const insert = calls.find((call) => call.text.startsWith('INSERT INTO bookings'));
+  assert.match(membershipQuery.text, /m\.status = 'active'/);
+  assert.match(membershipQuery.text, /m\.start_date <= \$2::date/);
+  assert.match(membershipQuery.text, /m\.end_date >= \$2::date/);
+  assert.match(membershipQuery.text, /mt\.dance_style_id IS NULL OR mt\.dance_style_id = \$3/);
+  assert.match(membershipQuery.text, /m\.remaining_visits > \(/);
+  assert.match(membershipQuery.text, /ORDER BY m\.purchase_date ASC, m\.id ASC/);
+  assert.equal(insert.params[2], 'oldest-membership');
+  assert.equal(result.membership_id, 'oldest-membership');
+});
+
+test('create rejects a date with no eligible membership', async () => {
+  const date = nextWeekday(1);
+  const calls = installBookingCreationClient([], 1);
+
+  await assert.rejects(
+    BookingRepository.create({ schedule_id: 'schedule-id', client_id: 'client-id', class_date: date }),
+    /No active membership with available visits/
+  );
+  assert.equal(calls.some((call) => call.text.startsWith('INSERT INTO bookings')), false);
+});
 
 test('markPastBookingsAsNoShow inserts a no-show attendance row and commits each eligible booking', async () => {
   const calls = installFakeClient([
@@ -95,6 +170,9 @@ test('markAttendanceByIdentifier debits a limited membership for a present clien
           rowCount: 1,
         };
       }
+      if (text.startsWith('SELECT remaining_visits FROM memberships')) {
+        return { rows: [{ remaining_visits: 2 }], rowCount: 1 };
+      }
       if (text.startsWith('UPDATE memberships')) {
         return { rows: [{ remaining_visits: 2 }], rowCount: 1 };
       }
@@ -112,7 +190,43 @@ test('markAttendanceByIdentifier debits a limited membership for a present clien
   );
 
   assert.equal(result.remaining_visits, 2);
-  assert.equal(calls.some((text) => text.startsWith('UPDATE memberships')), true);
+  assert.equal(calls.some((text) => text.startsWith('SELECT remaining_visits FROM memberships')), true);
+  assert.equal(calls.some((text) => text.startsWith('UPDATE memberships')), false);
+});
+
+test('checkIn records attendance without manually decrementing a trigger-managed membership', async () => {
+  const calls = [];
+  database.getTransactionClient = async () => ({
+    async query(text, params) {
+      calls.push({ text, params });
+      if (text.trimStart().startsWith('SELECT b.id, b.status')) {
+        return {
+          rows: [{
+            id: 'booking-id',
+            status: 'booked',
+            checked_in: false,
+            trainer_id: 'trainer-id',
+            attendance_open: true,
+            membership_id: 'membership-id',
+            remaining_visits: 2,
+          }],
+          rowCount: 1,
+        };
+      }
+      if (text.startsWith('UPDATE bookings')) {
+        return { rows: [{ id: 'booking-id', status: 'attended' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+
+  const result = await BookingRepository.checkIn('booking-id', 'trainer-user-id');
+
+  assert.equal(result.status, 'attended');
+  assert.equal(calls.some((call) => call.text.startsWith('INSERT INTO attendance')), true);
+  assert.equal(calls.some((call) => call.text.startsWith('UPDATE memberships')), false);
+  assert.equal(calls.some((call) => call.text === 'COMMIT'), true);
 });
 
 test('markPastBookingsAsNoShow skips a booking if attendance already exists', async () => {
