@@ -151,6 +151,12 @@ export class UserService {
     }
   }
 
+  static async deleteClientAccount(id: string): Promise<string | undefined> {
+    const deleted = await UserRepository.deleteClientAccount(id);
+    if (!deleted) throw new Error('User not found');
+    return deleted.photo_url || undefined;
+  }
+
   static async deactivateUser(id: string): Promise<User> {
     const user = await UserRepository.findById(id);
     if (!user) {

@@ -180,9 +180,10 @@ npm run test:load
 - `GET /api/users` - Get all users (Admin only)
 - `POST /api/users/create` - Create user by admin (Admin only - can create trainers and admins, not themselves)
 - `GET /api/users/me` - Get the current user's safe profile fields
+- `DELETE /api/users/me` - Permanently delete the authenticated client's account and personal data; the client profile asks for confirmation
 - `GET /api/users/:id` - Get a safe user profile (own profile or Admin only)
 - `PUT /api/users/:id` - Update user (Admin only)
-- `DELETE /api/users/:id` - Delete a user with no linked client, payment, booking, or conversation history (Admin; clients may request deletion of their own account)
+- `DELETE /api/users/:id` - Delete a user with no linked history (Admin only)
 - `PATCH /api/users/:id/deactivate` - Deactivate user (Admin only)
 - `PATCH /api/users/:id/activate` - Activate user (Admin only)
 

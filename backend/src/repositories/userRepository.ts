@@ -90,6 +90,51 @@ export class UserRepository {
     }
   }
 
+  static async deleteClientAccount(id: string): Promise<{ photo_url: string | null } | null> {
+    const client = await getTransactionClient();
+    try {
+      await client.query('BEGIN');
+      const userResult = await client.query(
+        'SELECT id, role, photo_url FROM users WHERE id = $1 FOR UPDATE',
+        [id]
+      );
+      const user = userResult.rows[0];
+      if (!user) {
+        await client.query('COMMIT');
+        return null;
+      }
+      if (user.role !== 'client') throw new Error('Only client accounts can be deleted this way');
+
+      await client.query(
+        'DELETE FROM messages WHERE sender_id = $1 OR receiver_id = $1',
+        [id]
+      );
+      await client.query(
+        `DELETE FROM attendance
+         WHERE booking_id IN (SELECT id FROM bookings WHERE client_id = $1)`,
+        [id]
+      );
+      await client.query('DELETE FROM bookings WHERE client_id = $1', [id]);
+      await client.query('DELETE FROM membership_extension_requests WHERE client_id = $1', [id]);
+      await client.query('DELETE FROM memberships WHERE client_id = $1', [id]);
+      await client.query('DELETE FROM payments WHERE user_id = $1', [id]);
+
+      const deleted = await client.query(
+        'DELETE FROM users WHERE id = $1 AND role = $2 RETURNING id',
+        [id, 'client']
+      );
+      if (!deleted.rowCount) throw new Error('Failed to delete client account');
+
+      await client.query('COMMIT');
+      return { photo_url: user.photo_url };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   static async findAll(filters?: {
     role?: UserRole;
     is_active?: boolean;

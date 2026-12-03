@@ -145,6 +145,23 @@ export class UserController {
     }
   }
 
+  static async deleteMyAccount(req: Request, res: Response) {
+    try {
+      const photoUrl = await UserService.deleteClientAccount(req.user!.userId);
+      if (photoUrl) {
+        try {
+          removePreviousProfilePhoto(photoUrl, req.get('host') || '');
+        } catch (cleanupError) {
+          console.error('Failed to remove deleted client profile photo:', cleanupError);
+        }
+      }
+      res.json({ message: 'Account deleted successfully' });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Не удалось удалить аккаунт.';
+      throw new AppError(400, message);
+    }
+  }
+
   static async deactivateUser(req: Request, res: Response) {
     try {
       const { id } = req.params;

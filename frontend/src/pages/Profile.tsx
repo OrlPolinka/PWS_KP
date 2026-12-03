@@ -1,10 +1,12 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
-import { Camera, Save, UserRound } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Camera, Save, Trash2, UserRound } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { User } from '../types';
 import { normalizeMediaUrl } from '../lib/media';
 import PasswordInput from '../components/PasswordInput';
+import Modal from '../components/Modal';
 
 type ProfileForm = Pick<User, 'full_name' | 'email'> & { phone: string };
 
@@ -31,7 +33,8 @@ const loadProfileImage = (src: string) => new Promise<void>((resolve, reject) =>
 });
 
 const ProfilePage = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [form, setForm] = useState<ProfileForm>({
     full_name: user?.full_name || '',
     email: user?.email || '',
@@ -46,6 +49,9 @@ const ProfilePage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
+  const [deleteAccountLoading, setDeleteAccountLoading] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
 
   useEffect(() => {
     if (!photo) {
@@ -157,6 +163,31 @@ const ProfilePage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const deleteAccount = async () => {
+    setDeleteAccountLoading(true);
+    setDeleteAccountError('');
+    try {
+      await api.delete('/users/me');
+      logout();
+      navigate('/login', { replace: true });
+    } catch (deleteError: unknown) {
+      const responseData = typeof deleteError === 'object' && deleteError !== null && 'response' in deleteError
+        ? (deleteError as { response?: { data?: { error?: string; message?: string } } }).response?.data
+        : undefined;
+      const message = deleteError instanceof Error ? deleteError.message : undefined;
+      setDeleteAccountError(
+        responseData?.error || responseData?.message || message || 'Не удалось удалить аккаунт.'
+      );
+      setDeleteAccountLoading(false);
+    }
+  };
+
+  const closeDeleteConfirmation = () => {
+    if (deleteAccountLoading) return;
+    setDeleteConfirmationOpen(false);
+    setDeleteAccountError('');
   };
 
   if (!user) return null;
@@ -285,6 +316,59 @@ const ProfilePage = () => {
           {loading ? 'Сохранение…' : 'Сохранить изменения'}
         </button>
       </form>
+
+      {user.role === 'client' && (
+        <section className="card mt-8 border-error">
+          <h2 className="text-xl font-semibold">Удаление аккаунта</h2>
+          <p className="mt-2 text-sm text-textSecondary">
+            Вы можете безвозвратно удалить свой аккаунт и связанные с ним данные.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteAccountError('');
+              setDeleteConfirmationOpen(true);
+            }}
+            className="btn btn-secondary mt-4 inline-flex items-center gap-2 border-error text-error"
+          >
+            <Trash2 size={18} />
+            Удалить аккаунт
+          </button>
+        </section>
+      )}
+
+      {deleteConfirmationOpen && (
+        <Modal title="Удалить аккаунт?" onClose={closeDeleteConfirmation}>
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={22} className="mt-0.5 shrink-0 text-error" />
+            <p className="text-sm text-textSecondary">
+              Это действие необратимо. Будут удалены ваш профиль, абонементы, записи и посещаемость,
+              история оплат, уведомления и переписка. Восстановить аккаунт будет невозможно.
+            </p>
+          </div>
+          {deleteAccountError && (
+            <p role="alert" className="mt-4 text-sm text-error">{deleteAccountError}</p>
+          )}
+          <div className="mt-6 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={closeDeleteConfirmation}
+              disabled={deleteAccountLoading}
+              className="btn btn-secondary disabled:opacity-60"
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              onClick={() => void deleteAccount()}
+              disabled={deleteAccountLoading}
+              className="btn btn-primary bg-error hover:bg-error/90 disabled:opacity-60"
+            >
+              {deleteAccountLoading ? 'Удаление…' : 'Удалить навсегда'}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };
