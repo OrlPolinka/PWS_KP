@@ -37,6 +37,7 @@ test('update corrects an automatic no-show and debits one membership visit', asy
   const calls = installFakeClient({
     id: 8,
     is_present: false,
+    attendance_date_open: true,
     attendance_open: true,
     remaining_visits: 3,
     visit_count: 10,
@@ -60,6 +61,7 @@ test('update restores a visit when a present mark is changed to no-show', async 
   const calls = installFakeClient({
     id: 8,
     is_present: true,
+    attendance_date_open: true,
     attendance_open: true,
     remaining_visits: 4,
     visit_count: 10,
@@ -79,6 +81,7 @@ test('update rolls back when a corrected attendance cannot debit a visit', async
   const calls = installFakeClient({
     id: 8,
     is_present: false,
+    attendance_date_open: true,
     attendance_open: true,
     remaining_visits: 0,
     visit_count: 10,
@@ -96,7 +99,41 @@ test('update rolls back when a corrected attendance cannot debit a visit', async
   assert.equal(calls.at(-1).text, 'RELEASE');
 });
 
-test('update refuses to change attendance after the three-hour window', async () => {
+test('create refuses to mark attendance for a future class date', async () => {
+  const calls = [];
+  database.getTransactionClient = async () => ({
+    async query(text, params) {
+      calls.push({ text, params });
+      if (text.startsWith('SELECT b.id, b.status')) {
+        return {
+          rows: [{
+            id: 'booking-id',
+            status: 'booked',
+            attendance_open: false,
+          }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {
+      calls.push({ text: 'RELEASE' });
+    },
+  });
+
+  await assert.rejects(
+    AttendanceRepository.create({
+      booking_id: 'booking-id',
+      trainer_id: 'trainer-id',
+      is_present: true,
+    }),
+    /Посещение можно отметить только в день занятия/
+  );
+  assert.equal(calls.some((call) => call.text.startsWith('INSERT INTO attendance')), false);
+  assert.equal(calls.some((call) => call.text === 'ROLLBACK'), true);
+});
+
+test('update refuses to change attendance for a future class date', async () => {
   const calls = installFakeClient({
     id: 8,
     is_present: false,
@@ -109,7 +146,7 @@ test('update refuses to change attendance after the three-hour window', async ()
 
   await assert.rejects(
     AttendanceRepository.update(8, 'trainer-id', { is_present: true }),
-    /Прошло более 3 часов/
+    /Посещение можно исправить только в день занятия/
   );
   assert.equal(calls.some((call) => call.text.startsWith('UPDATE attendance')), false);
   assert.equal(calls.some((call) => call.text === 'ROLLBACK'), true);

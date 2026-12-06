@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 test('membership type read operations return one type and filtered collections', async () => {
-  const type = { id: 4, name: 'Ten visits', is_active: true };
+  const type = { id: 4, name: 'Ten visits', visit_count: 10, duration_days: 90, is_active: true };
   let filtersReceived;
   stub(MembershipTypeRepository, 'findById', async () => type);
   stub(MembershipTypeRepository, 'findAll', async (filters) => {
@@ -39,7 +39,7 @@ test('membership type read operations return one type and filtered collections',
 });
 
 test('membership type create and update validate data before persistence', async () => {
-  const type = { id: 4, name: 'Ten visits', is_active: true };
+  const type = { id: 4, name: 'Ten visits', visit_count: 10, duration_days: 90, is_active: true };
   let created;
   let updated;
   stub(MembershipTypeRepository, 'findById', async () => type);
@@ -61,7 +61,14 @@ test('membership type create and update validate data before persistence', async
     dance_style_id: 7,
   };
   assert.equal(await MembershipTypeService.createMembershipType(createData), type);
-  assert.equal(created, createData);
+  assert.deepEqual(created, createData);
+  await MembershipTypeService.createMembershipType({
+    name: 'Ten visits, unlimited time',
+    price: 100,
+    visit_count: 10,
+    duration_days: null,
+  });
+  assert.equal(created.duration_days, null);
   assert.equal(await MembershipTypeService.updateMembershipType(4, { name: 'Updated' }), type);
   assert.deepEqual(updated, { name: 'Updated' });
 });
@@ -104,6 +111,20 @@ test('membership type create and update reject invalid values without writing', 
       scenario.error
     );
   }
+
+  await assert.rejects(
+    MembershipTypeService.createMembershipType({
+      name: 'Unlimited',
+      price: 10,
+      visit_count: null,
+      duration_days: null,
+    }),
+    /Укажите количество занятий или срок действия/
+  );
+  await assert.rejects(
+    MembershipTypeService.updateMembershipType(4, { visit_count: null, duration_days: null }),
+    /Укажите количество занятий или срок действия/
+  );
 
   stub(DanceStyleRepository, 'findById', async () => ({ id: 7, is_active: false }));
   await assert.rejects(

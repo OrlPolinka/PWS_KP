@@ -66,7 +66,7 @@ export interface MembershipType {
   description?: string;
   price: number;
   visit_count?: number | null;
-  duration_days: number;
+  duration_days: number | null;
   dance_style_id?: number | null;
   is_active: boolean;
 }
@@ -78,13 +78,13 @@ export interface Membership {
   payment_id?: string;
   purchase_date: Date;
   start_date: Date;
-  end_date: Date;
+  end_date: Date | null;
   remaining_visits?: number;
   status: 'active' | 'expired' | 'paused' | 'pending_extension' | 'cancelled';
   price_paid: number;
   membership_type_name?: string;
   membership_visit_count?: number | null;
-  membership_duration_days?: number;
+  membership_duration_days?: number | null;
   extension_request_status?: 'pending' | 'approved' | 'rejected' | null;
   display_status?: 'active' | 'expired' | 'pending_extension' | 'paused' | 'cancelled';
   paused_at?: Date;

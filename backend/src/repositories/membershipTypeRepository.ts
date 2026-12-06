@@ -12,7 +12,7 @@ export class MembershipTypeRepository {
     description?: string;
     price: number;
     visit_count?: number | null;
-    duration_days: number;
+    duration_days: number | null;
     dance_style_id?: number | null;
   }): Promise<MembershipType> {
     const result = await query(

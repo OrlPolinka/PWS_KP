@@ -88,7 +88,7 @@ test('create assigns the oldest eligible membership and counts existing bookings
   const insert = calls.find((call) => call.text.startsWith('INSERT INTO bookings'));
   assert.match(membershipQuery.text, /m\.status = 'active'/);
   assert.match(membershipQuery.text, /m\.start_date <= \$2::date/);
-  assert.match(membershipQuery.text, /m\.end_date >= \$2::date/);
+  assert.match(membershipQuery.text, /m\.end_date IS NULL OR m\.end_date >= \$2::date/);
   assert.match(membershipQuery.text, /mt\.dance_style_id IS NULL OR mt\.dance_style_id = \$3/);
   assert.match(membershipQuery.text, /m\.remaining_visits > \(/);
   assert.match(membershipQuery.text, /ORDER BY m\.purchase_date ASC, m\.id ASC/);
@@ -124,14 +124,53 @@ test('markPastBookingsAsNoShow inserts a no-show attendance row and commits each
   assert.equal(calls.at(-1).text, 'RELEASE');
 });
 
-test('markAttendanceByIdentifier rejects after the three-hour attendance window', async () => {
+test('markAttendanceByIdentifier allows marking on the class date without a time cutoff', async () => {
   const calls = [];
   database.getTransactionClient = async () => ({
     async query(text) {
       calls.push(text);
       if (text.trimStart().startsWith('SELECT b.id AS booking_id')) {
         return {
-          rows: [{ booking_status: 'booked', attendance_open: false }],
+          rows: [{
+            booking_id: 'booking-id',
+            booking_status: 'booked',
+            trainer_id: 'trainer-id',
+            attendance_open: true,
+            remaining_visits: null,
+          }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+
+  await BookingRepository.markAttendanceByIdentifier(
+    'schedule-id',
+    '2026-11-25',
+    'CL-123',
+    'trainer-user-id',
+    false
+  );
+  assert.equal(calls.some((text) => text.startsWith('INSERT INTO attendance')), true);
+  assert.equal(calls.includes('COMMIT'), true);
+});
+
+test('markAttendanceByIdentifier rejects a future class date', async () => {
+  const calls = [];
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowDate = tomorrow.toISOString().slice(0, 10);
+  database.getTransactionClient = async () => ({
+    async query(text) {
+      calls.push(text);
+      if (text.trimStart().startsWith('SELECT b.id AS booking_id')) {
+        return {
+          rows: [{
+            booking_status: 'booked',
+            attendance_open: false,
+          }],
           rowCount: 1,
         };
       }
@@ -141,8 +180,8 @@ test('markAttendanceByIdentifier rejects after the three-hour attendance window'
   });
 
   await assert.rejects(
-    BookingRepository.markAttendanceByIdentifier('schedule-id', '2026-11-25', 'CL-123', 'trainer-user-id', true),
-    /Прошло более 3 часов/
+    BookingRepository.markAttendanceByIdentifier('schedule-id', tomorrowDate, 'CL-123', 'trainer-user-id', true),
+    /Посещение можно отметить только в день занятия/
   );
   assert.equal(calls.some((text) => text.startsWith('INSERT INTO attendance')), false);
   assert.equal(calls.includes('ROLLBACK'), true);

@@ -97,7 +97,7 @@ const BookingsPage = () => {
     const classDate = selectedDates[schedule.id] || nextDateForWeekday(schedule.day_of_week, schedule.start_time);
     return memberships.filter((membership) =>
       membership.start_date.slice(0, 10) <= classDate &&
-      membership.end_date.slice(0, 10) >= classDate &&
+      (membership.end_date === null || membership.end_date.slice(0, 10) >= classDate) &&
       (membership.membership_dance_style_id == null || membership.membership_dance_style_id === schedule.dance_style_id) &&
       (membership.remaining_visits == null || membership.remaining_visits > 0)
     );

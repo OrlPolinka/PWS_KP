@@ -167,9 +167,11 @@ CREATE TABLE membership_types (
     description     TEXT,
     price           NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
     visit_count     INTEGER CHECK (visit_count IS NULL OR visit_count > 0), -- NULL = безлимит
-    duration_days   INTEGER NOT NULL CHECK (duration_days > 0),
+    duration_days   INTEGER CHECK (duration_days IS NULL OR duration_days > 0),
     dance_style_id  INTEGER REFERENCES dance_styles(id) ON DELETE RESTRICT,
-    is_active       BOOLEAN NOT NULL DEFAULT TRUE
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT chk_membership_type_has_limit
+        CHECK (visit_count IS NOT NULL OR duration_days IS NOT NULL)
 );
 
 
@@ -206,7 +208,7 @@ CREATE TABLE memberships (
 
     purchase_date       TIMESTAMP NOT NULL DEFAULT NOW(),
     start_date          DATE NOT NULL,
-    end_date            DATE NOT NULL,
+    end_date            DATE,
 
     remaining_visits    INTEGER CHECK (remaining_visits IS NULL OR remaining_visits >= 0),
 
@@ -217,7 +219,7 @@ CREATE TABLE memberships (
     paused_at           DATE,
     paused_until        DATE,
 
-    CONSTRAINT chk_membership_dates CHECK (end_date >= start_date),
+    CONSTRAINT chk_membership_dates CHECK (end_date IS NULL OR end_date >= start_date),
     CONSTRAINT uq_membership_id_client UNIQUE (id, client_id),
     CONSTRAINT fk_membership_payment_owner
         FOREIGN KEY (payment_id, client_id) REFERENCES payments(id, user_id) ON DELETE RESTRICT

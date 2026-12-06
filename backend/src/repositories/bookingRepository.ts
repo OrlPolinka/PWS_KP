@@ -115,7 +115,7 @@ export class BookingRepository {
          WHERE m.client_id = $1
            AND m.status = 'active'
            AND m.start_date <= $2::date
-           AND m.end_date >= $2::date
+           AND (m.end_date IS NULL OR m.end_date >= $2::date)
            AND (mt.dance_style_id IS NULL OR mt.dance_style_id = $3)
            AND (
              m.remaining_visits IS NULL
@@ -254,7 +254,7 @@ export class BookingRepository {
   static async findAttendanceRoster(scheduleId: string, classDate: string, trainerUserId: string): Promise<any[]> {
     const result = await query(
       `SELECT b.id AS booking_id, b.status AS booking_status, b.checked_in_at,
-              (b.class_end + INTERVAL '3 hours' > NOW()) AS attendance_open,
+              b.class_date = CURRENT_DATE AS attendance_open,
               a.id AS attendance_id,
               u.id AS client_id, u.full_name AS client_name, u.phone AS client_phone,
               u.client_code, m.remaining_visits, mt.name AS membership_name,
@@ -285,7 +285,7 @@ export class BookingRepository {
       await client.query('BEGIN');
       const bookingResult = await client.query(
         `        SELECT b.id AS booking_id, b.status AS booking_status,
-               (b.class_end + INTERVAL '3 hours' > NOW()) AS attendance_open,
+               b.class_date = CURRENT_DATE AS attendance_open,
                 u.id AS client_id, u.full_name AS client_name, u.client_code,
                 m.remaining_visits, m.id AS membership_id,
                 t.id AS trainer_id, mt.name AS membership_name
@@ -310,7 +310,7 @@ export class BookingRepository {
           : 'Для этого клиента уже отмечена неявка.');
       }
       if (!booking.attendance_open) {
-        throw new Error('Прошло более 3 часов после окончания занятия. Отметить посещение больше нельзя.');
+        throw new Error('Посещение можно отметить только в день занятия.');
       }
       if (isPresent && booking.remaining_visits !== null && booking.remaining_visits <= 0) {
         throw new Error('На абонементе не осталось посещений.');
@@ -375,7 +375,7 @@ export class BookingRepository {
       await client.query('BEGIN');
       const bookingResult = await client.query(
         `        SELECT b.id, b.status, b.checked_in, t.id AS trainer_id,
-               b.class_end + INTERVAL '3 hours' > NOW() AS attendance_open,
+               b.class_date = CURRENT_DATE AS attendance_open,
                b.membership_id, m.remaining_visits
          FROM bookings b
          JOIN schedule s ON s.id = b.schedule_id
@@ -391,7 +391,7 @@ export class BookingRepository {
         throw new Error('Booking is not active or attendance is already marked');
       }
       if (!booking.attendance_open) {
-        throw new Error('Прошло более 3 часов после окончания занятия. Отметить посещение больше нельзя.');
+        throw new Error('Посещение можно отметить только в день занятия.');
       }
       if (booking.remaining_visits !== null && booking.remaining_visits <= 0) {
         throw new Error('На абонементе не осталось посещений.');

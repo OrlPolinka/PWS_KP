@@ -12,7 +12,7 @@ interface PaymentRecord {
   metadata: {
     membership_type_id?: number;
     price_byn?: string;
-    duration_days?: number;
+    duration_days?: number | null;
     visit_count?: number | null;
   };
 }
@@ -25,7 +25,7 @@ export class PaymentRepository {
     provider: 'stripe' | 'mock',
     membershipTypeId: number,
     priceByn: number,
-    durationDays: number,
+    durationDays: number | null,
     visitCount: number | null,
     description: string | null
   ) {
@@ -44,7 +44,7 @@ export class PaymentRepository {
          WHERE client_id = $1
            AND status = 'active'
            AND start_date <= CURRENT_DATE
-           AND end_date >= CURRENT_DATE
+           AND (end_date IS NULL OR end_date >= CURRENT_DATE)
            AND (remaining_visits IS NULL OR remaining_visits > 0)
          LIMIT 1`,
         [userId]
@@ -169,7 +169,7 @@ export class PaymentRepository {
            WHERE client_id = $1
              AND status = 'active'
              AND start_date <= CURRENT_DATE
-             AND end_date >= CURRENT_DATE
+             AND (end_date IS NULL OR end_date >= CURRENT_DATE)
              AND (remaining_visits IS NULL OR remaining_visits > 0)
            LIMIT 1`,
           [payment.user_id]
@@ -190,14 +190,14 @@ export class PaymentRepository {
         }
 
         const membershipTypeId = Number(payment.metadata?.membership_type_id);
-        const durationDays = Number(payment.metadata?.duration_days);
+        const durationDays = payment.metadata?.duration_days;
         const priceByn = Number(payment.metadata?.price_byn);
         const visitCount = payment.metadata?.visit_count;
         if (
           !Number.isInteger(membershipTypeId) ||
           membershipTypeId <= 0 ||
-          !Number.isInteger(durationDays) ||
-          durationDays <= 0 ||
+          (durationDays != null && (!Number.isInteger(durationDays) || durationDays <= 0)) ||
+          (durationDays == null && visitCount == null) ||
           !Number.isFinite(priceByn) ||
           priceByn < 0 ||
           (visitCount !== null && (!Number.isInteger(visitCount) || visitCount! < 0))
@@ -210,7 +210,9 @@ export class PaymentRepository {
              client_id, membership_type_id, payment_id, start_date, end_date,
              remaining_visits, status, price_paid
            )
-           VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE + $4::integer, $5, 'active', $6)
+           VALUES ($1, $2, $3, CURRENT_DATE,
+                   CASE WHEN $4::integer IS NULL THEN NULL ELSE CURRENT_DATE + $4::integer END,
+                   $5, 'active', $6)
            RETURNING id`,
           [
             payment.user_id,

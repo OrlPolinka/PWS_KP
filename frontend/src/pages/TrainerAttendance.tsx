@@ -225,7 +225,8 @@ const TrainerAttendancePage = () => {
 
   const selectedSchedule = schedules.find((schedule) => schedule.id === scheduleId);
   const classDateOptions = selectedSchedule ? getClassDateOptions(selectedSchedule.day_of_week) : [];
-  const attendanceClosed = roster.length > 0 && !roster[0].attendance_open;
+  const attendanceDateUnavailable = Boolean(classDate && classDate !== toDateValue(new Date()));
+  const attendanceClosed = attendanceDateUnavailable || (roster.length > 0 && !roster[0].attendance_open);
 
   if (initialLoading) return <div className="py-8 text-center">Загрузка...</div>;
 
@@ -271,6 +272,7 @@ const TrainerAttendancePage = () => {
             Список записанных на {classDateOptions.find((option) => option.value === classDate)?.label} · {selectedSchedule.start_time.slice(0, 5)}–{selectedSchedule.end_time.slice(0, 5)}
           </p>
         )}
+        {attendanceDateUnavailable && <p role="status" className="mt-3 text-sm text-warning">Посещение можно отметить только в день занятия.</p>}
       </section>
 
       {error && <p role="alert" className="card mb-4 border-error text-error">{error}</p>}
@@ -335,7 +337,9 @@ const TrainerAttendancePage = () => {
                     {client.membership_name} · {client.remaining_visits === null ? 'безлимит' : `осталось занятий: ${client.remaining_visits}`}
                   </p>
                   {client.booking_status === 'booked' && !client.attendance_open && (
-                    <p className="mt-1 text-sm text-warning">Время для отметки посещаемости истекло.</p>
+                    <p className="mt-1 text-sm text-warning">
+                      Посещение можно отметить только в день занятия.
+                    </p>
                   )}
                   {client.booking_status !== 'booked' && (
                     <p className={`mt-1 text-sm ${client.booking_status === 'attended' ? 'text-success' : 'text-warning'}`}>

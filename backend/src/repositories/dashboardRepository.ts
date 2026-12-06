@@ -101,7 +101,7 @@ export class DashboardRepository {
          END AS value
          FROM memberships m
          WHERE m.client_id = $1 AND m.status = 'active'
-           AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE`,
+           AND m.start_date <= CURRENT_DATE AND (m.end_date IS NULL OR m.end_date >= CURRENT_DATE)`,
         [userId]
       ),
       query(

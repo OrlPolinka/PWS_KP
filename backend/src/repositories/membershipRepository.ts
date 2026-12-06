@@ -21,7 +21,7 @@ export class MembershipRepository {
     membership_type_id: number;
     payment_id?: string;
     start_date: Date;
-    end_date: Date;
+    end_date: Date | null;
     remaining_visits?: number | null;
     price_paid: number;
   }): Promise<Membership> {
@@ -88,7 +88,7 @@ export class MembershipRepository {
       WHERE m.client_id = $1
         AND m.status <> 'cancelled'
         AND (
-          m.end_date >= CURRENT_DATE
+          m.end_date IS NULL OR m.end_date >= CURRENT_DATE
           OR (
             m.end_date >= CURRENT_DATE - INTERVAL '10 days'
             AND COALESCE(extension.status, '') <> 'rejected'
@@ -122,7 +122,7 @@ export class MembershipRepository {
   static async findForBooking(id: string, clientId: string, classDate: string, danceStyleId: number): Promise<any | null> {
     const result = await query(
       `SELECT m.*, mt.dance_style_id AS membership_dance_style_id,
-              (m.start_date <= $3::date AND m.end_date >= $3::date) AS date_valid,
+              (m.start_date <= $3::date AND (m.end_date IS NULL OR m.end_date >= $3::date)) AS date_valid,
               (m.remaining_visits IS NULL OR m.remaining_visits > 0) AS visits_valid,
               (mt.dance_style_id IS NULL OR mt.dance_style_id = $4) AS style_valid
        FROM memberships m
@@ -309,7 +309,7 @@ export class MembershipRepository {
                  AND id <> $2
                  AND status = 'active'
                  AND start_date <= CURRENT_DATE
-                 AND end_date >= CURRENT_DATE
+                 AND (end_date IS NULL OR end_date >= CURRENT_DATE)
                  AND (remaining_visits IS NULL OR remaining_visits > 0)
              ) AS has_other_active_membership,
              EXISTS (
@@ -344,7 +344,11 @@ export class MembershipRepository {
           await client.query(
             `UPDATE memberships
              SET remaining_visits = COALESCE(remaining_visits, 0) + $1,
-                 end_date = GREATEST(end_date, CURRENT_DATE) + $2::integer,
+                 end_date = CASE
+                   WHEN end_date IS NULL THEN NULL
+                   WHEN $2::integer IS NULL THEN end_date
+                   ELSE GREATEST(end_date, CURRENT_DATE) + $2::integer
+                 END,
                  status = 'active'
              WHERE id = $3`,
             [request.requested_visits, request.duration_days, request.membership_id]

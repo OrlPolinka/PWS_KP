@@ -293,7 +293,7 @@ const MembershipsPage = () => {
       description: type.description || '',
       price: String(type.price),
       visit_count: type.visit_count == null ? '' : String(type.visit_count),
-      duration_days: String(type.duration_days),
+      duration_days: type.duration_days == null ? '' : String(type.duration_days),
     });
     setError('');
     setFormOpen(true);
@@ -302,12 +302,16 @@ const MembershipsPage = () => {
   const saveType = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
+    if (!form.duration_days && !form.visit_count) {
+      setError('Укажите количество занятий или срок действия абонемента.');
+      return;
+    }
     const payload = {
       name: form.name,
       description: form.description,
       price: Number(form.price),
       visit_count: form.visit_count === '' ? null : Number(form.visit_count),
-      duration_days: Number(form.duration_days),
+      duration_days: form.duration_days === '' ? null : Number(form.duration_days),
     };
     try {
       if (editingId) await api.put(`/membership-types/${editingId}`, payload);
@@ -360,7 +364,8 @@ const MembershipsPage = () => {
     setTypeStatus('active');
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
+    if (dateString === null) return 'Без ограничения по времени';
     const date = new Date(dateString);
     return date.toLocaleDateString('ru-RU', {
       day: 'numeric',
@@ -371,13 +376,13 @@ const MembershipsPage = () => {
 
   const visibleMyMemberships = myMemberships.filter((membership) => {
     const startDate = membership.start_date.slice(0, 10);
-    const endDate = membership.end_date.slice(0, 10);
+    const endDate = membership.end_date?.slice(0, 10);
     const remainingVisits = membership.remaining_visits;
     const status = membership.display_status || membership.status;
     return !invalidMembershipDateRange && !invalidPastMembershipDate && !invalidVisitRange &&
       matchesSearchPrefix(myMembershipSearch, membership.membership_type?.name, membership.membership_type_name) &&
       (!myMembershipStatus || status === myMembershipStatus) &&
-      (!myMembershipDateFrom || endDate >= myMembershipDateFrom) &&
+      (!myMembershipDateFrom || !endDate || endDate >= myMembershipDateFrom) &&
       (!myMembershipDateTo || startDate <= myMembershipDateTo) &&
       (!visitsFrom || (remainingVisits !== null && remainingVisits >= Number(visitsFrom))) &&
       (!visitsTo || (remainingVisits !== null && remainingVisits <= Number(visitsTo)));
@@ -388,18 +393,21 @@ const MembershipsPage = () => {
       matchesSearchPrefix(typeSearch, type.name, type.description) &&
       (!typeStyle || String(type.dance_style_id || '') === typeStyle) &&
       (!priceFrom || type.price >= Number(priceFrom)) && (!priceTo || type.price <= Number(priceTo)) &&
-      (!durationFrom || type.duration_days >= Number(durationFrom)) && (!durationTo || type.duration_days <= Number(durationTo)) &&
+      ((!durationFrom && !durationTo) || (type.duration_days !== null &&
+        (!durationFrom || type.duration_days >= Number(durationFrom)) &&
+        (!durationTo || type.duration_days <= Number(durationTo)))) &&
       (!visitPolicy || (visitPolicy === 'unlimited' ? type.visit_count == null : type.visit_count != null)) &&
       (user?.role !== 'admin' || typeStatus === 'all' || (typeStatus === 'active' ? type.is_active : !type.is_active));
   });
   const hasUnspentActiveMembership = user?.role === 'client' && myMemberships.some((membership) =>
     (membership.display_status || membership.status) === 'active' &&
     membership.start_date.slice(0, 10) <= today &&
-    membership.end_date.slice(0, 10) >= today &&
+    (membership.end_date === null || membership.end_date.slice(0, 10) >= today) &&
     (membership.remaining_visits === null || membership.remaining_visits > 0)
   );
   const getRemainingDays = (membership: Membership) => {
     if (membership.status !== 'active') return 0;
+    if (membership.end_date === null) return 'Без ограничения';
     const endDate = Date.parse(`${membership.end_date.slice(0, 10)}T00:00:00Z`);
     const todayDate = Date.parse(`${today}T00:00:00Z`);
     return Math.max(0, Math.floor((endDate - todayDate) / 86_400_000) + 1);
@@ -584,8 +592,9 @@ const MembershipsPage = () => {
         <form onSubmit={saveType} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="text-sm">Название<input required maxLength={100} className="input mt-1" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
           <label className="text-sm">Цена, BYN<NumericInput required min={0} step="0.01" className="input mt-1" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>
-          <label className="text-sm">Длительность, дней<NumericInput required min={1} className="input mt-1" value={form.duration_days} onChange={(event) => setForm({ ...form, duration_days: event.target.value })} /></label>
+          <label className="text-sm">Длительность, дней<NumericInput min={1} placeholder="Без ограничения" className="input mt-1" value={form.duration_days} onChange={(event) => setForm({ ...form, duration_days: event.target.value })} /></label>
           <label className="text-sm">Посещений<NumericInput min={1} placeholder="Без ограничений" className="input mt-1" value={form.visit_count} onChange={(event) => setForm({ ...form, visit_count: event.target.value })} /></label>
+          <p className="text-xs text-textSecondary sm:col-span-2">Можно не указывать срок или количество посещений, но хотя бы одно ограничение должно быть задано.</p>
           <label className="text-sm sm:col-span-2">Описание<textarea rows={3} className="input mt-1" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
           {error && <p role="alert" className="text-error sm:col-span-2">{error}</p>}
           <button type="submit" className="btn btn-primary sm:col-span-2">{editingId ? 'Сохранить изменения' : 'Создать тип'}</button>
@@ -713,7 +722,7 @@ const MembershipsPage = () => {
               <div className="space-y-2 text-textSecondary text-sm mb-4">
                 <div className="flex items-center space-x-2">
                   <Clock size={16} />
-                  <span>Длительность: {type.duration_days} дней</span>
+                  <span>Длительность: {type.duration_days == null ? 'без ограничения' : `${type.duration_days} дней`}</span>
                 </div>
                 <div className="flex items-center space-x-2">
                   <CheckCircle size={16} />
