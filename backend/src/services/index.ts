@@ -13,3 +13,4 @@ export { DanceStyleService } from './danceStyleService';
 export { PaymentService } from './paymentService';
 export { DashboardService } from './dashboardService';
 export { ChatbotService } from './chatbotService';
+export { HallService } from './hallService';

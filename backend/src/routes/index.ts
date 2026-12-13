@@ -14,6 +14,7 @@ import danceStyleRoutes from './danceStyleRoutes';
 import paymentRoutes from './paymentRoutes';
 import dashboardRoutes from './dashboardRoutes';
 import chatbotRoutes from './chatbotRoutes';
+import hallRoutes from './hallRoutes';
 
 const router = Router();
 
@@ -32,5 +33,6 @@ router.use('/dance-styles', danceStyleRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/chatbot', chatbotRoutes);
+router.use('/halls', hallRoutes);
 
 export default router;

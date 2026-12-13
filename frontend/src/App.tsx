@@ -23,6 +23,7 @@ import GoogleAuthCallback from './pages/GoogleAuthCallback';
 import Profile from './pages/Profile';
 import Users from './pages/Users';
 import UserDetails from './pages/UserDetails';
+import Halls from './pages/Halls';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -86,6 +87,7 @@ function App() {
             <Route path="profile" element={<Profile />} />
             <Route path="users" element={<RoleRoute role={['admin', 'trainer']}><Users /></RoleRoute>} />
             <Route path="users/:id" element={<RoleRoute role={['admin', 'trainer']}><UserDetails /></RoleRoute>} />
+            <Route path="halls" element={<RoleRoute role="admin"><Halls /></RoleRoute>} />
             <Route path="schedule" element={<Schedule />} />
             <Route path="schedule/:id" element={<ScheduleDetails />} />
             <Route path="trainers" element={<RoleRoute role={['admin', 'client']}><Trainers /></RoleRoute>} />

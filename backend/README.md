@@ -222,9 +222,19 @@ npm run test:load
 - `GET /api/dance-styles` - Get active styles (Admin also sees archived styles)
 - `POST /api/dance-styles` - Create style (Admin)
 - `PUT /api/dance-styles/:id` - Update style (Admin)
+- `POST /api/dance-styles/:id/media` - Upload style photos/videos (Admin; up to 8 files, 25 MB each)
+- `DELETE /api/dance-styles/:id/media` - Remove media from the style gallery (Admin; shared files are kept while referenced elsewhere)
+- `PATCH /api/dance-styles/:id/media/cover` - Set a gallery photo as the style cover (Admin)
 - `DELETE /api/dance-styles/:id` - Archive style without removing schedules or history (Admin)
 - `PATCH /api/dance-styles/:id/active` - Restore an archived style (Admin)
 - `DELETE /api/dance-styles/:id/permanent` - Permanently delete an archived style only when no client booking or membership type depends on it (Admin)
+
+### Halls
+- `GET /api/halls` - List halls with capacity, description, active status, and linked schedule count (Admin)
+- `POST /api/halls` - Create a hall (Admin)
+- `PUT /api/halls/:id` - Update hall name, capacity, or description (Admin)
+- `PATCH /api/halls/:id/active` - Archive or restore a hall (Admin)
+- `DELETE /api/halls/:id/permanent` - Permanently delete an archived hall not used by a schedule (Admin)
 
 ### Memberships
 - `GET /api/memberships/my` - Get my memberships (Client)

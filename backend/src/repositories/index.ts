@@ -12,3 +12,4 @@ export { DanceStyleRepository } from './danceStyleRepository';
 export { PaymentRepository } from './paymentRepository';
 export { DashboardRepository } from './dashboardRepository';
 export { ChatbotRepository } from './chatbotRepository';
+export { HallRepository } from './hallRepository';

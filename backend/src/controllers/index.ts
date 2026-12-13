@@ -13,3 +13,4 @@ export { DanceStyleController } from './danceStyleController';
 export { PaymentController } from './paymentController';
 export { DashboardController } from './dashboardController';
 export { ChatbotController } from './chatbotController';
+export { HallController } from './hallController';

@@ -104,7 +104,9 @@ export interface Hall {
   id: number;
   name: string;
   capacity: number;
-  created_at: string;
+  description?: string | null;
+  is_active: boolean;
+  schedule_count?: number;
 }
 
 export interface DanceStyle {

@@ -134,6 +134,8 @@ uploaded files intact. Demo accounts and media-folder instructions are in
 - User management (create trainers and admins, not themselves)
 - Trainer management
 - Schedule management
+- Hall management (capacity, description, archive/restore)
+- Dance-style details and photo/video gallery management
 - Membership types management
 - Membership extension approvals
 - News publishing

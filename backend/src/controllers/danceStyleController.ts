@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { DanceStyleService } from '../services';
 import { AppError } from '../middleware/errorHandler';
+import { removeStyleMediaFile, styleMediaUrl } from '../middleware/styleMediaUpload';
 
 export class DanceStyleController {
   static async getById(req: Request, res: Response) {
@@ -57,6 +58,46 @@ export class DanceStyleController {
       await DanceStyleService.permanentlyDelete(Number(req.params.id));
       res.json({ message: 'Стиль танца удалён насовсем' });
     } catch (error: any) {
+      throw new AppError(400, error.message);
+    }
+  }
+
+  static async uploadMedia(req: Request, res: Response) {
+    const files = (req.files || []) as Express.Multer.File[];
+    try {
+      if (!files.length) throw new AppError(400, 'Выберите фото или видео для загрузки.');
+      const media = files.map((file) => ({
+        url: styleMediaUrl(file.filename),
+        type: file.mimetype.startsWith('video/') ? 'video' as const : 'image' as const,
+      }));
+      res.status(201).json(await DanceStyleService.addMedia(Number(req.params.id), media));
+    } catch (error: any) {
+      files.forEach((file) => removeStyleMediaFile(styleMediaUrl(file.filename)));
+      if (error instanceof AppError) throw error;
+      throw new AppError(400, error.message);
+    }
+  }
+
+  static async removeMedia(req: Request, res: Response) {
+    try {
+      const { url } = req.body as { url?: unknown };
+      if (typeof url !== 'string') throw new AppError(400, 'Не удалось определить медиафайл для удаления.');
+      const style = await DanceStyleService.removeMedia(Number(req.params.id), url);
+      if (!await DanceStyleService.isMediaReferenced(url)) removeStyleMediaFile(url);
+      res.json(style);
+    } catch (error: any) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(400, error.message);
+    }
+  }
+
+  static async setCover(req: Request, res: Response) {
+    try {
+      const { url } = req.body as { url?: unknown };
+      if (typeof url !== 'string') throw new AppError(400, 'Не удалось определить фото для обложки.');
+      res.json(await DanceStyleService.setCover(Number(req.params.id), url));
+    } catch (error: any) {
+      if (error instanceof AppError) throw error;
       throw new AppError(400, error.message);
     }
   }
