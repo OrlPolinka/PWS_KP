@@ -23,15 +23,16 @@ In pgAdmin, create an empty `dance_studio` database, select it, open **Tools →
 Query Tool**, open `database/db_DanceStudio.sql`, and execute the whole file.
 This creates the schema but does not insert demo users or other test data.
 
-## Explicit demo data reset
+## Explicit data reset and seed
 
-The demo seed is separate from the regular `backend/src/database/seed.ts` seed
-and is never run automatically. It truncates all application data and reloads a
-large linked dataset (clients, trainers, styles, halls, a full weekly schedule,
-memberships, payments, bookings, attendance, news, training tips, messages,
-notifications, extension requests, and chatbot FAQs). The operation is wrapped
-in a transaction and rolls back if any insert fails. It does not remove uploaded
-files.
+The repository has one seed script: `backend/src/database/seed.ts`, exposed
+as `npm run seed`. It is never run automatically. It truncates all application
+data and reloads a linked dataset containing exactly 1 administrator, 30
+clients, 15 trainers, 10 halls, and 24 dance styles, plus a weekly schedule,
+membership types and records, payments, bookings, attendance, news, training
+tips, messages, notifications, extension requests, and chatbot FAQs. The
+operation is wrapped in a transaction and rolls back if any insert fails. It
+does not remove uploaded files.
 
 From the repository root in PowerShell, rebuild the backend image so the new
 script is included, then run it explicitly:
@@ -39,45 +40,47 @@ script is included, then run it explicitly:
 ```powershell
 docker compose up --build -d backend
 $DbName = (docker compose exec -T backend printenv DB_NAME).Trim()
-docker compose exec backend npm run seed:demo -- "--confirm-reset=$DbName"
+docker compose exec backend npm run seed -- "--confirm-reset=$DbName"
 ```
 
 The confirmation value must match the target database name. This replaces all
-existing application data in that database. Demo logins all use
+existing application data in that database. All seed accounts use the password
 `dance123!`: `admin@studio.demo`, `trainer01@studio.demo` through
-`trainer12@studio.demo`, and `client01@studio.demo` through
-`client60@studio.demo`.
+`trainer15@studio.demo`, and `client01@studio.demo` through
+`client30@studio.demo`.
 
-The seed stores media URLs under `/uploads/demo/`; the corresponding files are
-read from `backend/uploads/demo/` on the host (mounted into the backend
-container). The seed creates these folders on its first explicit run:
+The seed references the media already present in `backend/uploads/demo/` on
+the host. It checks every referenced file before connecting to the database
+and reports any missing paths without resetting data. Current inventory and
+how the seed reuses it:
 
-- `backend/uploads/demo/admin/` — `studio-admin.jpg`
-- `backend/uploads/demo/trainers/` — one portrait `{slug}.jpg`, class photo
-  `{slug}-class.jpg`, rehearsal video `{slug}-rehearsal.mp4`, and certificate
-  `{slug}-certificate.jpg` for each trainer. Slugs: `anna-kovaleva`,
-  `mark-sokolov`, `polina-orlova`, `elena-mironova`, `denis-levchenko`,
-  `victoria-belova`, `sofia-chernysh`, `artem-gonchar`, `maria-fomina`,
-  `ilya-romanov`, `ksenia-pavlova`, and `roman-vasiliev`.
-- `backend/uploads/demo/clients/` — `client-01.jpg` through `client-60.jpg`.
-- `backend/uploads/demo/styles/` — for each style slug (`hip-hop`,
-  `contemporary`, `jazz-funk`, `bachata`, `salsa`, `ballet`, `k-pop`,
-  `dancehall`, `stretching`): `{slug}-cover.jpg`, `{slug}-class-01.jpg`, and
-  `{slug}-class-02.jpg`.
-- `backend/uploads/demo/news/` — `season-kickoff.jpg`, `open-day.jpg`,
-  `k-pop-course.jpg`, `social-dance-evening.jpg`, `contemporary-workshop.jpg`,
-  `morning-stretch.jpg`, `studio-showcase.jpg`, `holiday-schedule.jpg`,
-  `hip-hop-musicality.jpg`, `renovated-studio.jpg`, `jazz-funk-open-class.jpg`,
-  and `first-class-tips.jpg`.
-- `backend/uploads/demo/training/` — `first-class.jpg`, `dancewear.jpg`,
-  `dance-bag.jpg`, `studio-rules.jpg`, `warm-up.jpg`, `dance-styles.jpg`,
-  `choreography-practice.jpg`, `partner-dance.jpg`, `dance-shoes.jpg`,
-  `recovery.jpg`, `class-comfort.jpg`, and `stage-rehearsal.jpg`.
+- `backend/uploads/demo/admin/studio-admin.jpg` — administrator profile photo.
+- `backend/uploads/demo/trainers/` — each trainer has `{slug}.jpg` for their
+  profile photo and `{slug}-class.jpg` for class photos. The 15 slugs are
+  `alina-gromova`, `anna-kovaleva`, `artem-gonchar`, `daria-belyaeva`,
+  `denis-levchenko`, `egor-klimov`, `elena-mironova`, `ilya-romanov`,
+  `ksenia-pavlova`, `maria-fomina`, `mark-sokolov`, `polina-orlova`,
+  `roman-vasiliev`, `sofia-chernysh`, and `victoria-belova`.
+- `backend/uploads/demo/styles/` — one `{slug}.mp4` video for each of the 24
+  directions: `argentine-tango`, `bachata`, `ballet`, `ballroom`, `breaking`,
+  `contemporary`, `dance-fitness`, `dancehall`, `flamenco`, `folk-dance`,
+  `heels`, `hip-hop`, `irish-step`, `jazz-funk`, `jazz-modern`, `k-pop`,
+  `kids-choreography`, `latin-dance`, `oriental-dance`, `salsa`, `samba`,
+  `stretching`, `waacking`, and `zumba`.
+- `backend/uploads/demo/news/new-1.jpg`, `new-2.jpg`, and `new-3.jpg` — reused
+  across the 12 news items.
 
-Use JPEG photos and MP4 videos. Missing photos automatically fall back to the
-dance-themed `frontend/public/media-placeholder.svg`; videos show that same
-image as their poster until a real video is present. The placeholder is an
-intentional UI fallback, not a real media file.
+Style pages use the class photo of a trainer who teaches the style as the
+cover/gallery image, along with that style's MP4. Trainer profiles use their
+portrait and class photo, plus videos for the directions they teach. Client
+avatars reuse the trainer portraits; training-tip images reuse trainer class
+photos. There is no separate client-photo, certificate, or training-media
+folder in the current uploads, so the seed does not reference missing files
+for those categories.
+
+The browser serves these files from `/uploads/demo/...`. Missing media normally
+uses `frontend/public/media-placeholder.svg` as a UI fallback; the seed's
+preflight prevents the configured demo media paths from being missing.
 
 For an existing database, apply migrations in order. The weekly schedule migration preserves each existing booking date as its class occurrence:
 ```bash

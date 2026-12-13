@@ -34,7 +34,7 @@ const DanceStyleDetailsPage = () => {
 
   const trainers = Array.from(new Map(schedules.map((schedule) => [schedule.trainer_id, schedule.trainer_name])));
   const cover = typeof style.cover === 'string' ? style.cover : style.cover?.url;
-  const gallery = (style.gallery || []).map((item) => typeof item === 'string' ? item : item.url);
+  const gallery = (style.gallery || []).map((item) => typeof item === 'string' ? { url: item, type: 'image' } : item);
 
   return (
     <article className="mx-auto max-w-4xl">
@@ -47,7 +47,9 @@ const DanceStyleDetailsPage = () => {
       </header>
 
       {gallery.length > 0 && <section className="mb-6 grid grid-cols-1 gap-4 border-t border-surface2 py-6 sm:grid-cols-2">
-        {gallery.map((image, index) => <img key={image} src={normalizeMediaUrl(image)} alt={`${style.name}: фото ${index + 1}`} onError={showMediaPlaceholder} className="max-h-96 w-full rounded-lg object-cover" />)}
+        {gallery.map((item, index) => item.type === 'video' || /\.(mp4|webm)(\?|$)/i.test(item.url)
+          ? <video key={item.url} src={normalizeMediaUrl(item.url)} poster="/media-placeholder.svg" controls aria-label={`Видео направления ${style.name}`} className="max-h-96 w-full rounded-lg bg-black" />
+          : <img key={item.url} src={normalizeMediaUrl(item.url)} alt={`${style.name}: фото ${index + 1}`} onError={showMediaPlaceholder} className="max-h-96 w-full rounded-lg object-cover" />)}
       </section>}
 
       <section className="border-t border-surface2 py-6">

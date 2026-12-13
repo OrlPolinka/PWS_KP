@@ -116,7 +116,7 @@ PowerShell at the repository root:
 ```powershell
 docker compose up --build -d backend
 $DbName = (docker compose exec -T backend printenv DB_NAME).Trim()
-docker compose exec backend npm run seed:demo -- "--confirm-reset=$DbName"
+docker compose exec backend npm run seed -- "--confirm-reset=$DbName"
 ```
 
 This reset is never automatic. It clears existing database records, but leaves
