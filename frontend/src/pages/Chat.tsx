@@ -63,6 +63,7 @@ const ChatPage = () => {
   const [newMessage, setNewMessage] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [sortOrder, setSortOrder] = useState('latest');
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -218,6 +219,7 @@ const ChatPage = () => {
   const resetContactFilters = () => {
     setSearch('');
     setRoleFilter('');
+    setSortOrder('latest');
   };
 
   useEffect(() => {
@@ -280,6 +282,29 @@ const ChatPage = () => {
 
   const conversationIds = new Set(conversations.map((conversation) => conversation.id));
   const availableContacts = contacts.filter((contact) => !conversationIds.has(contact.id));
+  const normalizedSearch = search.trim().toLocaleLowerCase('ru-RU');
+  const filteredConversations = conversations.filter((conversation) => {
+    const matchesRole = !roleFilter || conversation.role === roleFilter;
+    const matchesSearch = !normalizedSearch
+      || conversation.full_name.toLocaleLowerCase('ru-RU').includes(normalizedSearch);
+    return matchesRole && matchesSearch;
+  });
+  const sortedConversations = [...filteredConversations].sort((left, right) => {
+    if (sortOrder === 'nameAsc') {
+      return left.full_name.localeCompare(right.full_name, 'ru');
+    }
+    if (sortOrder === 'nameDesc') {
+      return right.full_name.localeCompare(left.full_name, 'ru');
+    }
+    const leftTime = new Date(left.last_message_time).getTime();
+    const rightTime = new Date(right.last_message_time).getTime();
+    return sortOrder === 'oldest' ? leftTime - rightTime : rightTime - leftTime;
+  });
+  const sortedAvailableContacts = sortOrder === 'nameAsc' || sortOrder === 'nameDesc'
+    ? [...availableContacts].sort((left, right) => sortOrder === 'nameDesc'
+      ? right.full_name.localeCompare(left.full_name, 'ru')
+      : left.full_name.localeCompare(right.full_name, 'ru'))
+    : availableContacts;
   const canViewUserProfiles = user?.role === 'admin' || user?.role === 'trainer';
   const getProfilePath = (contact: ChatContact) => {
     if (contact.role === 'trainer' && contact.trainer_id) {
@@ -395,6 +420,19 @@ const ChatPage = () => {
               {user?.role !== 'client' && <option value="client">Клиенты</option>}
             </select>
           </label>
+          <label className="mb-4 block text-sm text-textSecondary">
+            Сортировка
+            <select
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value)}
+              className="input mt-1"
+            >
+              <option value="latest">По последнему сообщению: сначала новые</option>
+              <option value="oldest">По последнему сообщению: сначала старые</option>
+              <option value="nameAsc">По алфавиту: А-Я</option>
+              <option value="nameDesc">По алфавиту: Я-А</option>
+            </select>
+          </label>
           <button type="button" onClick={resetContactFilters} className="mb-4 text-left text-sm text-primary hover:underline">
             Сбросить фильтры
           </button>
@@ -430,11 +468,15 @@ const ChatPage = () => {
               <h3 className="mb-2 text-sm font-semibold text-textSecondary">Последние диалоги</h3>
               {loadingConversations && conversations.length === 0 ? (
                 <p className="px-2 py-3 text-sm text-textSecondary">Загрузка диалогов...</p>
-              ) : conversations.length === 0 ? (
-                <p className="px-2 py-3 text-sm text-textSecondary">Диалогов пока нет. Найдите пользователя ниже.</p>
+              ) : sortedConversations.length === 0 ? (
+                <p className="px-2 py-3 text-sm text-textSecondary">
+                  {conversations.length === 0
+                    ? 'Диалогов пока нет. Найдите пользователя ниже.'
+                    : 'Диалоги по выбранным фильтрам не найдены'}
+                </p>
               ) : (
                 <div className="space-y-1">
-                  {conversations.map((conversation) => renderContact(conversation, conversation))}
+                  {sortedConversations.map((conversation) => renderContact(conversation, conversation))}
                 </div>
               )}
             </section>
@@ -445,11 +487,11 @@ const ChatPage = () => {
               </h3>
               {loadingContacts ? (
                 <p className="px-2 py-3 text-sm text-textSecondary">Поиск пользователей...</p>
-              ) : availableContacts.length === 0 ? (
+              ) : sortedAvailableContacts.length === 0 ? (
                 <p className="px-2 py-3 text-sm text-textSecondary">Пользователи не найдены</p>
               ) : (
                 <div className="space-y-1">
-                  {availableContacts.map((contact) => renderContact(contact))}
+                  {sortedAvailableContacts.map((contact) => renderContact(contact))}
                 </div>
               )}
             </section>

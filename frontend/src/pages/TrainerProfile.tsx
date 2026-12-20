@@ -24,6 +24,7 @@ const TrainerProfilePage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [galleryVisibleCount, setGalleryVisibleCount] = useState(4);
 
   const fetchProfile = async () => {
     setLoading(true);
@@ -38,6 +39,10 @@ const TrainerProfilePage = () => {
   };
 
   useEffect(() => { fetchProfile(); }, [id, isOwnProfile]);
+
+  useEffect(() => {
+    setGalleryVisibleCount(4);
+  }, [profile?.id]);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -218,13 +223,32 @@ const TrainerProfilePage = () => {
         {profile.video_url && isUploadedMedia(profile.video_url) && (/\.(mp4|webm)(\?|$)/i.test(profile.video_url)
           ? <video src={normalizeMediaUrl(profile.video_url)} poster="/media-placeholder.svg" controls className="max-h-[32rem] w-full rounded-lg bg-black" />
           : <img src={normalizeMediaUrl(profile.video_url)} alt={`Медиа ${profile.full_name}`} onError={showMediaPlaceholder} className="max-h-96 w-full rounded-lg object-cover" />)}
-        {gallery.some((item) => isUploadedMedia(mediaUrl(item))) && <section><h2 className="mb-4 text-xl font-bold">Фото и видео</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{gallery.filter((item) => isUploadedMedia(mediaUrl(item))).map((item) => {
-          const url = mediaUrl(item);
-          const src = normalizeMediaUrl(url);
-          return /\.(mp4|webm)(\?|$)/i.test(url)
-            ? <video key={url} src={src} poster="/media-placeholder.svg" controls className="w-full rounded-lg bg-black" />
-            : <img key={url} src={src} alt={`Медиа ${profile.full_name}`} onError={showMediaPlaceholder} className="max-h-96 w-full rounded-lg object-cover" />;
-        })}</div></section>}
+        {gallery.some((item) => isUploadedMedia(mediaUrl(item))) && (() => {
+          const publicGallery = gallery.filter((item) => isUploadedMedia(mediaUrl(item)));
+          const hasHiddenMedia = publicGallery.length > galleryVisibleCount;
+          const visibleGallery = publicGallery.slice(0, galleryVisibleCount);
+          return <section>
+            <h2 className="mb-4 text-xl font-bold">Фото и видео</h2>
+            <div className="relative">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {visibleGallery.map((item) => {
+                  const url = mediaUrl(item);
+                  const src = normalizeMediaUrl(url);
+                  return <div key={url} className="aspect-[4/3] overflow-hidden rounded-lg bg-black">
+                    {/\.(mp4|webm)(\?|$)/i.test(url)
+                      ? <video src={src} poster="/media-placeholder.svg" controls className="h-full w-full object-cover" />
+                      : <img src={src} alt={`Медиа ${profile.full_name}`} onError={showMediaPlaceholder} className="h-full w-full object-cover" />}
+                  </div>;
+                })}
+              </div>
+              {hasHiddenMedia && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-gradient-to-t from-background via-background/85 to-transparent pb-2 backdrop-blur-[2px]">
+                <button type="button" onClick={() => setGalleryVisibleCount((count) => count + 4)} className="pointer-events-auto rounded-full border border-surface2 bg-background/90 px-5 py-2 text-sm font-medium text-primary shadow-lg backdrop-blur-md hover:bg-surface2">
+                  Показать больше
+                </button>
+              </div>}
+            </div>
+          </section>;
+        })()}
         {!profile.bio && !profile.education && !profile.achievements && !gallery.some((item) => isUploadedMedia(mediaUrl(item))) && !(profile.video_url && isUploadedMedia(profile.video_url)) && <p className="text-textSecondary">Тренер пока не добавил информацию о себе.</p>}
       </div>}
 
