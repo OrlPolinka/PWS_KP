@@ -5,7 +5,7 @@ export class ScheduleService {
   static async getScheduleById(id: string): Promise<Schedule> {
     const schedule = await ScheduleRepository.findById(id);
     if (!schedule) {
-      throw new Error('Schedule not found');
+      throw new Error('Занятие не найдено');
     }
     return schedule;
   }
@@ -42,7 +42,7 @@ export class ScheduleService {
   static async updateSchedule(id: string, data: Partial<Schedule>): Promise<Schedule> {
     const schedule = await ScheduleRepository.findById(id);
     if (!schedule) {
-      throw new Error('Schedule not found');
+      throw new Error('Занятие не найдено');
     }
 
     this.validateSlot(data.day_of_week ?? schedule.day_of_week, data.start_time ?? schedule.start_time,
@@ -66,7 +66,7 @@ export class ScheduleService {
 
     const updated = await ScheduleRepository.update(id, data);
     if (!updated) {
-      throw new Error('Failed to update schedule');
+      throw new Error('Не удалось обновить занятие');
     }
 
     return updated;
@@ -75,24 +75,24 @@ export class ScheduleService {
   static async deleteSchedule(id: string): Promise<void> {
     const schedule = await ScheduleRepository.findById(id);
     if (!schedule) {
-      throw new Error('Schedule not found');
+      throw new Error('Занятие не найдено');
     }
 
     const cancelled = await ScheduleRepository.update(id, {
       status: 'cancelled',
       cancel_reason: 'Занятие удалено из недельного расписания',
     });
-    if (!cancelled) throw new Error('Failed to remove schedule');
+    if (!cancelled) throw new Error('Не удалось удалить занятие');
   }
 
   static async cancelSchedule(id: string, reason?: string): Promise<Schedule> {
     const schedule = await ScheduleRepository.findById(id);
     if (!schedule) {
-      throw new Error('Schedule not found');
+      throw new Error('Занятие не найдено');
     }
 
     if (schedule.status === 'cancelled') {
-      throw new Error('Schedule is already cancelled');
+      throw new Error('Занятие уже отменено');
     }
 
     const updated = await ScheduleRepository.update(id, {
@@ -101,7 +101,7 @@ export class ScheduleService {
     });
 
     if (!updated) {
-      throw new Error('Failed to cancel schedule');
+      throw new Error('Не удалось отменить занятие');
     }
 
     return updated;
@@ -121,14 +121,14 @@ export class ScheduleService {
 
   private static validateSlot(dayOfWeek: number, startTime: string, endTime: string, capacity: number) {
     if (!Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7) {
-      throw new Error('Day of week must be between 1 (Monday) and 7 (Sunday)');
+      throw new Error('День недели должен быть от 1 (понедельник) до 7 (воскресенье)');
     }
     if (!/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(startTime) ||
         !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(endTime) || startTime >= endTime) {
-      throw new Error('Class end time must be after start time');
+      throw new Error('Время окончания занятия должно быть позже времени начала');
     }
     if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1) {
-      throw new Error('Capacity must be a positive integer');
+      throw new Error('Вместимость должна быть положительным целым числом');
     }
   }
 }

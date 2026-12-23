@@ -31,7 +31,7 @@ export class PaymentController {
   static async completeLocalTestPayment(req: Request, res: Response) {
     const outcome = req.params.outcome;
     if (outcome !== 'complete' && outcome !== 'cancel') {
-      throw new AppError(400, 'Некорректный результат тестовой оплаты.');
+      throw new AppError(400, 'Некорректный результат оплаты.');
     }
 
     try {
@@ -57,7 +57,7 @@ export class PaymentController {
     let event;
     try {
       if (!Buffer.isBuffer(req.body)) {
-        throw new Error('Expected raw Stripe webhook body');
+        throw new Error('Ожидалось необработанное содержимое webhook Stripe');
       }
       event = PaymentService.constructWebhookEvent(req.body, req.header('stripe-signature'));
     } catch (error: any) {

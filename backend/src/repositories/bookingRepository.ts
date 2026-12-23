@@ -82,19 +82,19 @@ export class BookingRepository {
         [data.schedule_id]
       );
       const schedule = scheduleResult.rows[0];
-      if (!schedule) throw new Error('Schedule not found');
-      if (schedule.status !== 'scheduled') throw new Error('Cannot book a cancelled or completed class');
+      if (!schedule) throw new Error('Занятие не найдено');
+      if (schedule.status !== 'scheduled') throw new Error('Нельзя записаться на отменённое или завершённое занятие');
       const requestedDate = new Date(`${data.class_date}T00:00:00Z`);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(data.class_date) ||
           Number.isNaN(requestedDate.getTime()) ||
           requestedDate.toISOString().slice(0, 10) !== data.class_date) {
-        throw new Error('A valid class date is required');
+        throw new Error('Укажите корректную дату занятия');
       }
       if ((requestedDate.getUTCDay() || 7) !== schedule.day_of_week) {
-        throw new Error('Selected date does not match the weekly class day');
+        throw new Error('Выбранная дата не соответствует дню занятия в расписании');
       }
       if (new Date(`${data.class_date}T${schedule.start_time}`).getTime() <= Date.now()) {
-        throw new Error('Cannot book a class in the past');
+        throw new Error('Нельзя записаться на прошедшее занятие');
       }
       const overlappingBooking = await client.query(
         `SELECT 1 FROM bookings
@@ -105,7 +105,7 @@ export class BookingRepository {
         [data.client_id, data.class_date, schedule.start_time, schedule.end_time]
       );
       if (overlappingBooking.rowCount) {
-        throw new Error('You already have a booking that overlaps this class');
+        throw new Error('У вас уже есть запись на занятие в это время');
       }
 
       const membershipResult = await client.query(
@@ -132,7 +132,7 @@ export class BookingRepository {
       );
       const membership = membershipResult.rows[0];
       if (!membership) {
-        throw new Error('No active membership with available visits for the selected date and dance style');
+        throw new Error('Нет активного абонемента с доступными посещениями для выбранной даты и направления');
       }
 
       const capacityResult = await client.query(
@@ -141,7 +141,7 @@ export class BookingRepository {
         [data.schedule_id, data.class_date]
       );
       if (Number(capacityResult.rows[0].count) >= Number(schedule.max_capacity)) {
-        throw new Error('Class is fully booked');
+        throw new Error('На занятие больше нет свободных мест');
       }
 
       const result = await client.query(
@@ -157,10 +157,10 @@ export class BookingRepository {
       await client.query('ROLLBACK').catch(() => undefined);
       const databaseError = error as { code?: string; constraint?: string; message?: string };
       if (databaseError.code === '23P01') {
-        throw new Error('You already have a booking that overlaps this class');
+        throw new Error('У вас уже есть запись на занятие в это время');
       }
       if (databaseError.code === '23505' && databaseError.constraint === 'uq_booking_client_schedule_active') {
-        throw new Error('Already booked for this class');
+        throw new Error('Вы уже записаны на это занятие');
       }
       if (databaseError.code === 'P0001' && databaseError.message?.includes('Booking date or class time')) {
         throw new Error('Дата или время записи не совпадает с выбранным занятием.');
@@ -327,7 +327,7 @@ export class BookingRepository {
           'SELECT remaining_visits FROM memberships WHERE id = $1',
           [booking.membership_id]
         );
-        if (!membershipResult.rowCount) throw new Error('Membership not found');
+        if (!membershipResult.rowCount) throw new Error('Абонемент не найден');
         remainingVisits = membershipResult.rows[0].remaining_visits;
       }
       await client.query(
@@ -386,9 +386,9 @@ export class BookingRepository {
         [id, checkedInBy]
       );
       const booking = bookingResult.rows[0];
-      if (!booking) throw new Error('Booking not found or trainer is not assigned to this class');
+      if (!booking) throw new Error('Запись не найдена или тренер не назначен на это занятие');
       if (booking.status !== 'booked' || booking.checked_in) {
-        throw new Error('Booking is not active or attendance is already marked');
+        throw new Error('Запись неактивна или посещение уже отмечено');
       }
       if (!booking.attendance_open) {
         throw new Error('Посещение можно отметить только в день занятия.');

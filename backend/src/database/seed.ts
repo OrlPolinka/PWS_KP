@@ -384,18 +384,11 @@ async function seed(): Promise<void> {
 
     const membershipTypeByName = new Map<string, number>();
     const typeDefinitions = [
-      { name: 'Универсальный · 30 занятий', description: '30 посещений любых активных направлений, срок действия — 90 дней.', price: 420, visits: 30, days: 90, styleId: null },
+      { name: 'Разовое · 1 занятие', description: 'Одно посещение группового занятия, срок действия — 30 дней.', price: 35, visits: 1, days: 30, styleId: null },
+      { name: 'Стартовый · 8 занятий', description: '8 посещений групповых занятий, срок действия — 45 дней.', price: 150, visits: 8, days: 45, styleId: null },
+      { name: 'Интенсив · 12 занятий', description: '12 посещений групповых занятий, срок действия — 60 дней.', price: 190, visits: 12, days: 60, styleId: null },
+      { name: 'Универсальный · 30 занятий', description: '30 посещений групповых занятий, срок действия — 90 дней.', price: 420, visits: 30, days: 90, styleId: null },
       { name: 'Безлимитный · 90 дней', description: 'Неограниченное посещение групповых занятий в течение 90 дней.', price: 720, visits: null, days: 90, styleId: null },
-      { name: 'Стартовый · 8 занятий', description: '8 посещений любых направлений, срок действия — 45 дней.', price: 150, visits: 8, days: 45, styleId: null },
-      { name: 'Детский · 12 занятий', description: '12 посещений занятий детских групп, срок действия — 60 дней.', price: 190, visits: 12, days: 60, styleId: null },
-      ...styleData.map((style) => ({
-        name: `${style.name} · 8 занятий`,
-        description: `8 посещений направления «${style.name}», срок действия — 60 дней.`,
-        price: 165,
-        visits: 8,
-        days: 60,
-        styleId: stylesByName.get(style.name)!,
-      })),
     ];
     for (const type of typeDefinitions) {
       const result = await client.query(
@@ -463,19 +456,18 @@ async function seed(): Promise<void> {
       });
 
       if (index % 5 === 0) {
-        const style = styleData[index % styleData.length];
-        const styleTypeId = membershipTypeByName.get(`${style.name} · 8 занятий`)!;
+        const genericTypeId = membershipTypeByName.get('Интенсив · 12 занятий')!;
         const extraPayment = await client.query(
           `INSERT INTO payments (user_id, amount, currency, status, provider, description, metadata)
-           VALUES ($1, 165, 'BYN', 'succeeded', 'demo', $2, $3)
+           VALUES ($1, 190, 'BYN', 'succeeded', 'demo', $2, $3)
            RETURNING id`,
-          [clientId, `Дополнительный абонемент: ${style.name}`, { demo: true, extra: true }]
+          [clientId, 'Дополнительный абонемент: Интенсив · 12 занятий', { demo: true, extra: true }]
         );
         await client.query(
           `INSERT INTO memberships
             (client_id, membership_type_id, payment_id, purchase_date, start_date, end_date, remaining_visits, status, price_paid)
-           VALUES ($1, $2, $3, NOW() - INTERVAL '120 days', $4, $5, 0, 'expired', 165)`,
-          [clientId, styleTypeId, extraPayment.rows[0].id, dateString(addDays(today, -120)), dateString(addDays(today, -60))]
+           VALUES ($1, $2, $3, NOW() - INTERVAL '120 days', $4, $5, 0, 'expired', 190)`,
+          [clientId, genericTypeId, extraPayment.rows[0].id, dateString(addDays(today, -120)), dateString(addDays(today, -60))]
         );
       }
 

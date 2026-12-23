@@ -127,12 +127,10 @@ export class UserController {
       const currentUserId = req.user!.userId;
       const currentUserRole = req.user!.role;
 
-      // Clients can only delete their own account
       if (currentUserRole === 'client' && id !== currentUserId) {
         throw new AppError(403, 'Clients can only delete their own account');
       }
 
-      // Admins cannot delete themselves
       if (currentUserRole === 'admin' && id === currentUserId) {
         throw new AppError(403, 'Admins cannot delete their own account');
       }

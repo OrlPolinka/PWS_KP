@@ -102,7 +102,7 @@ test('create rejects a date with no eligible membership', async () => {
 
   await assert.rejects(
     BookingRepository.create({ schedule_id: 'schedule-id', client_id: 'client-id', class_date: date }),
-    /No active membership with available visits/
+    /Нет активного абонемента с доступными посещениями/
   );
   assert.equal(calls.some((call) => call.text.startsWith('INSERT INTO bookings')), false);
 });

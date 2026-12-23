@@ -5,7 +5,7 @@ export class MembershipTypeService {
   static async getMembershipTypeById(id: number): Promise<MembershipType> {
     const type = await MembershipTypeRepository.findById(id);
     if (!type) {
-      throw new Error('Membership type not found');
+      throw new Error('Тип абонемента не найден');
     }
     return type;
   }
@@ -42,22 +42,22 @@ export class MembershipTypeService {
     visit_count?: number | null;
     duration_days?: number | null;
   }) {
-    if (data.name !== undefined && !data.name.trim()) throw new Error('Name cannot be empty');
+    if (data.name !== undefined && !data.name.trim()) throw new Error('Название не может быть пустым');
     if (data.price !== undefined && (!Number.isFinite(Number(data.price)) || data.price < 0)) {
-      throw new Error('Price must be non-negative');
+      throw new Error('Цена не может быть отрицательной');
     }
     if (data.visit_count !== undefined && data.visit_count !== null && data.visit_count <= 0) {
-      throw new Error('Visit count must be positive or null for unlimited');
+      throw new Error('Количество посещений должно быть положительным или пустым для безлимита');
     }
     if (data.duration_days != null && (!Number.isInteger(Number(data.duration_days)) || data.duration_days <= 0)) {
-      throw new Error('Duration must be positive');
+      throw new Error('Срок действия должен быть положительным');
     }
   }
 
   static async updateMembershipType(id: number, data: Partial<MembershipType>): Promise<MembershipType> {
     const type = await MembershipTypeRepository.findById(id);
     if (!type) {
-      throw new Error('Membership type not found');
+      throw new Error('Тип абонемента не найден');
     }
 
     this.validate(data);
@@ -70,7 +70,7 @@ export class MembershipTypeService {
 
     const updated = await MembershipTypeRepository.update(id, data);
     if (!updated) {
-      throw new Error('Failed to update membership type');
+      throw new Error('Не удалось обновить тип абонемента');
     }
 
     return updated;
@@ -85,22 +85,22 @@ export class MembershipTypeService {
   static async deleteMembershipType(id: number): Promise<void> {
     const type = await MembershipTypeRepository.findById(id);
     if (!type) {
-      throw new Error('Membership type not found');
+      throw new Error('Тип абонемента не найден');
     }
 
     const updated = await MembershipTypeRepository.setActive(id, false);
-    if (!updated) throw new Error('Failed to archive membership type');
+    if (!updated)     throw new Error('Не удалось архивировать тип абонемента');
   }
 
   static async setMembershipTypeActive(id: number, isActive: boolean): Promise<MembershipType> {
     const type = await MembershipTypeRepository.findById(id);
     if (!type) {
-      throw new Error('Membership type not found');
+      throw new Error('Тип абонемента не найден');
     }
 
     const updated = await MembershipTypeRepository.setActive(id, isActive);
     if (!updated) {
-      throw new Error('Failed to update membership type status');
+      throw new Error('Не удалось обновить статус типа абонемента');
     }
 
     return updated;
@@ -108,10 +108,10 @@ export class MembershipTypeService {
 
   static async permanentlyDeleteMembershipType(id: number): Promise<void> {
     const type = await MembershipTypeRepository.findById(id);
-    if (!type) throw new Error('Membership type not found');
-    if (type.is_active) throw new Error('Archive the membership type before deleting it permanently');
+    if (!type)     throw new Error('Тип абонемента не найден');
+    if (type.is_active)     throw new Error('Перед окончательным удалением тип абонемента нужно архивировать');
 
     const deleted = await MembershipTypeRepository.delete(id);
-    if (!deleted) throw new Error('Failed to permanently delete membership type');
+    if (!deleted)     throw new Error('Не удалось окончательно удалить тип абонемента');
   }
 }

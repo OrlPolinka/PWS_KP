@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { UserPlus } from 'lucide-react';
 import { authService } from '../services/authService';
 import PasswordInput from '../components/PasswordInput';
+import { validatePassword } from '../lib/passwordValidation';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -31,8 +32,9 @@ const Register = () => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Пароль должен быть не менее 6 символов');
+    const passwordError = validatePassword(formData.password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
 
@@ -119,7 +121,11 @@ const Register = () => {
                 className="input"
                 placeholder="••••••••"
                 required
+                minLength={8}
               />
+              <p className="mt-1 text-xs text-textSecondary">
+                Не менее 8 символов, включая букву, цифру и спецсимвол.
+              </p>
             </div>
 
             <div>

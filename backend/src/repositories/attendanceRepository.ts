@@ -21,13 +21,13 @@ export class AttendanceRepository {
         [data.booking_id, data.trainer_id]
       );
       const booking = bookingResult.rows[0];
-      if (!booking) throw new Error('Booking not found for this trainer');
-      if (booking.status !== 'booked') throw new Error('Cannot mark attendance for non-booked classes');
+      if (!booking) throw new Error('Запись для этого тренера не найдена');
+      if (booking.status !== 'booked') throw new Error('Посещение можно отметить только для активной записи');
       if (!booking.attendance_open) {
         throw new Error('Посещение можно отметить только в день занятия.');
       }
       if (data.is_present && booking.remaining_visits !== null && booking.remaining_visits <= 0) {
-        throw new Error('No remaining visits on this membership');
+        throw new Error('На абонементе не осталось посещений');
       }
       if (data.is_present && booking.remaining_visits !== null) {
         const membershipResult = await client.query(
@@ -36,7 +36,7 @@ export class AttendanceRepository {
            WHERE id = $1 AND remaining_visits > 0`,
           [booking.membership_id]
         );
-        if (!membershipResult.rowCount) throw new Error('No remaining visits on this membership');
+        if (!membershipResult.rowCount) throw new Error('На абонементе не осталось посещений');
       }
 
       const result = await client.query(
@@ -125,7 +125,7 @@ export class AttendanceRepository {
         [id, trainerId]
       );
       const attendance = attendanceResult.rows[0];
-      if (!attendance) throw new Error('Attendance record not found');
+      if (!attendance) throw new Error('Запись о посещении не найдена');
       if (!attendance.attendance_open) {
         throw new Error('Посещение можно исправить только в день занятия.');
       }
@@ -138,7 +138,7 @@ export class AttendanceRepository {
            WHERE id = $1 AND remaining_visits > 0`,
           [attendance.membership_id]
         );
-        if (!debitResult.rowCount) throw new Error('No remaining visits on this membership');
+        if (!debitResult.rowCount) throw new Error('На абонементе не осталось посещений');
       } else if (attendance.is_present && !nextPresent && attendance.remaining_visits !== null) {
         await client.query(
           `UPDATE memberships

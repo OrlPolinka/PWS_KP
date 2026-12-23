@@ -5,7 +5,7 @@ export class MessageService {
   static async getContacts(userId: string, search = '', role?: string, excludeClients = false) {
     const allowedRoles = ['admin', 'trainer', 'client'];
     if (role && !allowedRoles.includes(role)) {
-      throw new Error('Invalid role filter');
+      throw new Error('Некорректный фильтр роли');
     }
 
     return MessageRepository.getContacts(userId, search.trim().slice(0, 100), role, excludeClients);
@@ -14,7 +14,7 @@ export class MessageService {
   static async getMessageById(id: number): Promise<Message> {
     const message = await MessageRepository.findById(id);
     if (!message) {
-      throw new Error('Message not found');
+      throw new Error('Сообщение не найдено');
     }
     return message;
   }
@@ -25,17 +25,17 @@ export class MessageService {
     content: string;
   }): Promise<Message> {
     if (data.sender_id === data.receiver_id) {
-      throw new Error('Cannot send message to yourself');
+      throw new Error('Нельзя отправить сообщение самому себе');
     }
 
     const sender = await UserRepository.findById(data.sender_id);
     if (!sender) {
-      throw new Error('Sender not found');
+      throw new Error('Отправитель не найден');
     }
 
     const receiver = await UserRepository.findById(data.receiver_id);
     if (!receiver) {
-      throw new Error('Receiver not found');
+      throw new Error('Получатель не найден');
     }
 
     if (sender.role === 'client' && receiver.role === 'client') {
@@ -43,15 +43,15 @@ export class MessageService {
     }
 
     if (!sender.is_active || !receiver.is_active) {
-      throw new Error('One or both users are not active');
+      throw new Error('Один или оба пользователя неактивны');
     }
 
     if (!data.content || data.content.trim() === '') {
-      throw new Error('Message content cannot be empty');
+      throw new Error('Текст сообщения не может быть пустым');
     }
 
     if (data.content.trim().length > 5000) {
-      throw new Error('Message cannot exceed 5000 characters');
+      throw new Error('Сообщение не может содержать более 5000 символов');
     }
 
     const message = await MessageRepository.create(data);
@@ -61,24 +61,24 @@ export class MessageService {
   static async editMessage(id: number, senderId: string, content: string): Promise<Message> {
     const message = await MessageRepository.findById(id);
     if (!message) {
-      throw new Error('Message not found');
+      throw new Error('Сообщение не найдено');
     }
 
     if (message.sender_id !== senderId) {
-      throw new Error('Only sender can edit their own messages');
+      throw new Error('Редактировать сообщение может только отправитель');
     }
 
     if (!content || content.trim() === '') {
-      throw new Error('Message content cannot be empty');
+      throw new Error('Текст сообщения не может быть пустым');
     }
 
     if (content.trim().length > 5000) {
-      throw new Error('Message cannot exceed 5000 characters');
+      throw new Error('Сообщение не может содержать более 5000 символов');
     }
 
     const updated = await MessageRepository.update(id, { content });
     if (!updated) {
-      throw new Error('Failed to edit message');
+      throw new Error('Не удалось изменить сообщение');
     }
 
     return updated;
@@ -89,7 +89,7 @@ export class MessageService {
     const user2 = await UserRepository.findById(userId2);
 
     if (!user1 || !user2) {
-      throw new Error('One or both users not found');
+      throw new Error('Один или оба пользователя не найдены');
     }
 
     if (user1.role === 'client' && user2.role === 'client') {
@@ -102,7 +102,7 @@ export class MessageService {
   static async getUserConversations(userId: string): Promise<any[]> {
     const user = await UserRepository.findById(userId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     return MessageRepository.getUserConversations(userId, user.role === 'client');
@@ -111,16 +111,16 @@ export class MessageService {
   static async markMessageAsRead(id: number, userId: string): Promise<Message> {
     const message = await MessageRepository.findById(id);
     if (!message) {
-      throw new Error('Message not found');
+      throw new Error('Сообщение не найдено');
     }
 
     if (message.receiver_id !== userId) {
-      throw new Error('Only receiver can mark message as read');
+      throw new Error('Отметить сообщение прочитанным может только получатель');
     }
 
     const updated = await MessageRepository.markAsRead(id);
     if (!updated) {
-      throw new Error('Failed to mark message as read');
+      throw new Error('Не удалось отметить сообщение прочитанным');
     }
 
     return updated;
@@ -131,7 +131,7 @@ export class MessageService {
     const user2 = await UserRepository.findById(userId2);
 
     if (!user1 || !user2) {
-      throw new Error('One or both users not found');
+      throw new Error('Один или оба пользователя не найдены');
     }
 
     await MessageRepository.markConversationAsRead(userId1, userId2);
@@ -140,7 +140,7 @@ export class MessageService {
   static async getUnreadCount(userId: string): Promise<number> {
     const user = await UserRepository.findById(userId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     return MessageRepository.getUnreadCount(userId);
@@ -149,16 +149,16 @@ export class MessageService {
   static async deleteMessage(id: number, senderId: string): Promise<void> {
     const message = await MessageRepository.findById(id);
     if (!message) {
-      throw new Error('Message not found');
+      throw new Error('Сообщение не найдено');
     }
 
     if (message.sender_id !== senderId) {
-      throw new Error('Only sender can delete their own messages');
+      throw new Error('Удалить сообщение может только отправитель');
     }
 
     const deleted = await MessageRepository.delete(id, senderId);
     if (!deleted) {
-      throw new Error('Failed to delete message');
+      throw new Error('Не удалось удалить сообщение');
     }
   }
 }

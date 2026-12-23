@@ -91,7 +91,7 @@ test('update rolls back when a corrected attendance cannot debit a visit', async
 
   await assert.rejects(
     AttendanceRepository.update(8, 'trainer-id', { is_present: true }),
-    /No remaining visits/
+    /На абонементе не осталось посещений/
   );
 
   assert.equal(calls.some((call) => call.text.startsWith('UPDATE attendance')), false);

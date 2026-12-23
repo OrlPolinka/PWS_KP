@@ -3,12 +3,13 @@ import { PublicUser, User, UserRole } from '../types';
 import QRCode from 'qrcode';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
+import { validatePassword } from '../utils/passwordValidation';
 
 export class UserService {
   static async getUserById(id: string): Promise<User> {
     const user = await UserRepository.findById(id);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
     return user;
   }
@@ -43,14 +44,15 @@ export class UserService {
     phone?: string;
     createdBy: string;
   }): Promise<User> {
+    validatePassword(data.password);
     const existingUser = await UserRepository.findByEmail(data.email);
     if (existingUser) {
-      throw new Error('Email already registered');
+      throw new Error('Этот адрес электронной почты уже зарегистрирован');
     }
 
     // Admin cannot create another admin with the same ID (themselves)
     if (data.role === 'admin' && data.createdBy === data.email) {
-      throw new Error('Admin cannot create themselves');
+      throw new Error('Администратор не может создать самого себя');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
@@ -73,12 +75,12 @@ export class UserService {
   static async updateUser(id: string, data: Partial<User>): Promise<User> {
     const user = await UserRepository.findById(id);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     const updatedUser = await UserRepository.update(id, data);
     if (!updatedUser) {
-      throw new Error('Failed to update user');
+      throw new Error('Не удалось обновить пользователя');
     }
 
     return updatedUser;
@@ -121,9 +123,7 @@ export class UserService {
 
     const newPassword = typeof data.new_password === 'string' ? data.new_password : '';
     if (newPassword) {
-      if (newPassword.length < 8 || newPassword.length > 128) {
-        throw new Error('Новый пароль должен содержать от 8 до 128 символов.');
-      }
+      validatePassword(newPassword);
 
       if (user.password_hash) {
         const currentPassword = typeof data.current_password === 'string' ? data.current_password : '';
@@ -142,30 +142,30 @@ export class UserService {
   static async deleteUser(id: string): Promise<void> {
     const user = await UserRepository.findById(id);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     const deleted = await UserRepository.delete(id);
     if (!deleted) {
-      throw new Error('Failed to delete user');
+      throw new Error('Не удалось удалить пользователя');
     }
   }
 
   static async deleteClientAccount(id: string): Promise<string | undefined> {
     const deleted = await UserRepository.deleteClientAccount(id);
-    if (!deleted) throw new Error('User not found');
+    if (!deleted) throw new Error('Пользователь не найден');
     return deleted.photo_url || undefined;
   }
 
   static async deactivateUser(id: string): Promise<User> {
     const user = await UserRepository.findById(id);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     const deactivated = await UserRepository.deactivate(id);
     if (!deactivated) {
-      throw new Error('Failed to deactivate user');
+      throw new Error('Не удалось деактивировать пользователя');
     }
 
     return deactivated;
@@ -174,12 +174,12 @@ export class UserService {
   static async activateUser(id: string): Promise<User> {
     const user = await UserRepository.findById(id);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     const activated = await UserRepository.activate(id);
     if (!activated) {
-      throw new Error('Failed to activate user');
+      throw new Error('Не удалось активировать пользователя');
     }
 
     return activated;
@@ -188,11 +188,11 @@ export class UserService {
   static async generateQRCode(userId: string): Promise<string> {
     const user = await UserRepository.findById(userId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role !== 'client') {
-      throw new Error('QR code is only available for clients');
+      throw new Error('QR-код доступен только для клиентов');
     }
 
     if (!user.qr_token) {
@@ -208,7 +208,7 @@ export class UserService {
   static async getUserByQRToken(qrToken: string): Promise<User> {
     const user = await UserRepository.findByQrToken(qrToken);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
     return user;
   }
@@ -216,7 +216,7 @@ export class UserService {
   static async getUserByClientCode(clientCode: string): Promise<User> {
     const user = await UserRepository.findByClientCode(clientCode);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
     return user;
   }

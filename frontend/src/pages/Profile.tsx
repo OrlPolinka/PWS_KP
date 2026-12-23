@@ -7,6 +7,7 @@ import { User } from '../types';
 import { normalizeMediaUrl } from '../lib/media';
 import PasswordInput from '../components/PasswordInput';
 import Modal from '../components/Modal';
+import { validatePassword } from '../lib/passwordValidation';
 
 type ProfileForm = Pick<User, 'full_name' | 'email'> & { phone: string };
 
@@ -110,9 +111,12 @@ const ProfilePage = () => {
       setError('Имя должно содержать не менее 2 символов.');
       return;
     }
-    if (newPassword && newPassword.length < 8) {
-      setError('Новый пароль должен содержать не менее 8 символов.');
-      return;
+    if (newPassword) {
+      const passwordError = validatePassword(newPassword);
+      if (passwordError) {
+        setError(passwordError);
+        return;
+      }
     }
     if (newPassword !== confirmPassword) {
       setError('Новый пароль и подтверждение не совпадают.');
@@ -296,6 +300,9 @@ const ProfilePage = () => {
                 maxLength={128}
                 autoComplete="new-password"
               />
+              <p className="mt-1 text-xs text-textSecondary">
+                Не менее 8 символов, включая букву, цифру и спецсимвол.
+              </p>
             </label>
             <label className="text-sm">
               Повторите новый пароль

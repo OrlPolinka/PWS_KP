@@ -36,7 +36,7 @@ export class PaymentRepository {
         'SELECT id FROM users WHERE id = $1 FOR UPDATE',
         [userId]
       );
-      if (!userResult.rowCount) throw new Error('Active client account required');
+      if (!userResult.rowCount) throw new Error('Требуется активный аккаунт клиента');
 
       const membershipResult = await client.query(
         `SELECT id
@@ -145,10 +145,10 @@ export class PaymentRepository {
         [paymentId, provider, userId || null]
       );
       const payment = paymentResult.rows[0];
-      if (!payment) throw new Error('Payment not found');
+      if (!payment) throw new Error('Платёж не найден');
 
       if (payment.provider_payment_id && payment.provider_payment_id !== providerPaymentId) {
-        throw new Error('Payment provider reference does not match');
+        throw new Error('Ссылка платежа провайдера не совпадает');
       }
 
       if (payment.status !== 'pending') {
@@ -161,7 +161,7 @@ export class PaymentRepository {
           'SELECT id FROM users WHERE id = $1 FOR UPDATE',
           [payment.user_id]
         );
-        if (!userResult.rowCount) throw new Error('Payment client no longer exists');
+        if (!userResult.rowCount) throw new Error('Клиент платежа больше не существует');
 
         const existingMembershipResult = await client.query(
           `SELECT id
@@ -183,10 +183,10 @@ export class PaymentRepository {
             amountInMinorUnits !== Math.round(Number(payment.amount) * 100) ||
             currency?.toUpperCase() !== payment.currency
           ) {
-            throw new Error('Stripe payment amount or currency does not match');
+            throw new Error('Сумма или валюты платежа Stripe не совпадают');
           }
         } else if (payment.currency !== 'BYN') {
-          throw new Error('Local test payment must use BYN');
+          throw new Error('Локальный тестовый платеж должен использовать BYN');
         }
 
         const membershipTypeId = Number(payment.metadata?.membership_type_id);
@@ -202,7 +202,7 @@ export class PaymentRepository {
           priceByn < 0 ||
           (visitCount !== null && (!Number.isInteger(visitCount) || visitCount! < 0))
         ) {
-          throw new Error('Payment has invalid membership details');
+          throw new Error('Платёж содержит некорректные данные абонемента');
         }
 
         const membershipResult = await client.query(
@@ -223,7 +223,7 @@ export class PaymentRepository {
             priceByn,
           ]
         );
-        if (membershipResult.rowCount !== 1) throw new Error('Failed to create membership');
+        if (membershipResult.rowCount !== 1) throw new Error('Не удалось создать абонемент');
       }
 
       await client.query(

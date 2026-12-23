@@ -81,10 +81,10 @@ test('createBooking delegates a valid future booking and returns the saved row',
 test('createBooking rejects unknown or non-client users before accessing booking data', async () => {
   setupBooking();
   stub(UserRepository, 'findById', async () => null);
-  await assert.rejects(BookingService.createBooking({}), /User not found/);
+  await assert.rejects(BookingService.createBooking({}), /Пользователь не найден/);
 
   stub(UserRepository, 'findById', async () => ({ id: 'trainer-id', role: 'trainer' }));
-  await assert.rejects(BookingService.createBooking({}), /User must be a client/);
+  await assert.rejects(BookingService.createBooking({}), /Пользователь должен быть клиентом/);
 });
 
 test('createBooking rejects invalid calendar dates, a mismatched weekday, and unavailable schedules', async () => {
@@ -92,15 +92,15 @@ test('createBooking rejects invalid calendar dates, a mismatched weekday, and un
 
   await assert.rejects(
     BookingService.createBooking({ ...data, class_date: '2026-02-30' }),
-    /A valid class date is required/
+    /Укажите корректную дату занятия/
   );
   await assert.rejects(
     BookingService.createBooking({ ...data, class_date: nextWeekday(2) }),
-    /Selected date does not match the weekly class day/
+    /Выбранная дата не соответствует дню занятия в расписании/
   );
 
   stub(ScheduleRepository, 'findById', async () => ({ status: 'cancelled' }));
-  await assert.rejects(BookingService.createBooking(data), /Cannot book a cancelled or completed class/);
+  await assert.rejects(BookingService.createBooking(data), /Нельзя записаться на отменённое или завершённое занятие/);
 });
 
 test('createBooking rejects a class that has already started', async () => {
@@ -113,22 +113,22 @@ test('createBooking rejects a class that has already started', async () => {
     schedule: { day_of_week: classDay, start_time: '00:00:00' },
   });
 
-  await assert.rejects(BookingService.createBooking(data), /Cannot book a class in the past/);
+  await assert.rejects(BookingService.createBooking(data), /Нельзя записаться на прошедшее занятие/);
 });
 
 test('createBooking prevents duplicate, overlapping, and over-capacity bookings', async (t) => {
   const cases = [
     {
       configure: () => stub(BookingRepository, 'findByClientAndSchedule', async () => ({ status: 'booked' })),
-      error: /Already booked for this class/,
+      error: /Вы уже записаны на это занятие/,
     },
     {
       configure: () => stub(BookingRepository, 'hasOverlappingBooking', async () => true),
-      error: /already have a booking that overlaps/,
+      error: /У вас уже есть запись на занятие в это время/,
     },
     {
       configure: () => stub(ScheduleRepository, 'checkCapacity', async () => ({ current: 10, max: 10 })),
-      error: /Class is fully booked/,
+      error: /На занятие больше нет свободных мест/,
     },
   ];
 

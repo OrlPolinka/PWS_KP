@@ -10,6 +10,7 @@ import NumericInput from '../components/NumericInput';
 import { useActionDialog } from '../components/ActionDialog';
 import PasswordInput from '../components/PasswordInput';
 import Modal from '../components/Modal';
+import { validatePassword } from '../lib/passwordValidation';
 
 type TrainerForm = {
   full_name: string;
@@ -59,6 +60,11 @@ const TrainersPage = () => {
   const createTrainer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
+    const passwordError = validatePassword(form.password);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
     let createdUserId = '';
     try {
       const userResponse = await api.post('/users/create', {

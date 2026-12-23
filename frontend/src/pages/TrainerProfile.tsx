@@ -190,18 +190,34 @@ const TrainerProfilePage = () => {
           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple className="sr-only" onChange={(event) => { void uploadMedia(event.target.files); event.target.value = ''; }} />
         </label>
         <p className="text-xs text-textSecondary">Выберите файлы на компьютере. За раз можно загрузить до 8 файлов, размер каждого — до 25 МБ.</p>
-        {gallery.length > 0 && <section><h2 className="mb-3 text-lg font-bold">Загруженные фото и видео</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{gallery.map((item) => {
-          const url = mediaUrl(item);
-          const src = normalizeMediaUrl(url);
-          return <div key={url} className="relative">
-            {isUploadedMedia(url)
-              ? /\.(mp4|webm)(\?|$)/i.test(url)
-                ? <video src={src} poster="/media-placeholder.svg" controls className="w-full rounded-lg bg-black" />
-                : <img src={src} alt={`Медиа ${profile.full_name}`} onError={showMediaPlaceholder} className="max-h-96 w-full rounded-lg object-cover" />
-              : <p className="rounded-lg bg-surface2 p-4 text-sm text-textSecondary">Это старая ссылка. Загрузите исходный файл с компьютера, чтобы он хранился локально.</p>}
-            <button type="button" onClick={() => void removeMedia(url, 'gallery')} disabled={saving} aria-label="Удалить медиафайл" className="absolute right-2 top-2 rounded-full bg-background/90 p-2 text-error disabled:opacity-50"><Trash2 size={16} /></button>
-          </div>;
-        })}</div></section>}
+        {gallery.length > 0 && (() => {
+          const hasHiddenMedia = gallery.length > galleryVisibleCount;
+          const visibleGallery = gallery.slice(0, galleryVisibleCount);
+          return <section>
+            <h2 className="mb-3 text-lg font-bold">Загруженные фото и видео</h2>
+            <div className="relative">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {visibleGallery.map((item) => {
+                  const url = mediaUrl(item);
+                  const src = normalizeMediaUrl(url);
+                  return <div key={url} className="relative aspect-[4/3] overflow-hidden rounded-lg bg-black">
+                    {isUploadedMedia(url)
+                      ? /\.(mp4|webm)(\?|$)/i.test(url)
+                        ? <video src={src} poster="/media-placeholder.svg" controls className="h-full w-full object-cover" />
+                        : <img src={src} alt={`Медиа ${profile.full_name}`} onError={showMediaPlaceholder} className="h-full w-full object-cover" />
+                      : <p className="flex h-full items-center rounded-lg bg-surface2 p-4 text-sm text-textSecondary">Это старая ссылка. Загрузите исходный файл с компьютера, чтобы он хранился локально.</p>}
+                    <button type="button" onClick={() => void removeMedia(url, 'gallery')} disabled={saving} aria-label="Удалить медиафайл" className="absolute right-2 top-2 rounded-full bg-background/90 p-2 text-error disabled:opacity-50"><Trash2 size={16} /></button>
+                  </div>;
+                })}
+              </div>
+              {hasHiddenMedia && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-gradient-to-t from-background via-background/85 to-transparent pb-2 backdrop-blur-[2px]">
+                <button type="button" onClick={() => setGalleryVisibleCount((count) => count + 4)} className="pointer-events-auto rounded-full border border-surface2 bg-background/90 px-5 py-2 text-sm font-medium text-primary shadow-lg backdrop-blur-md hover:bg-surface2">
+                  Показать больше
+                </button>
+              </div>}
+            </div>
+          </section>;
+        })()}
         {profile.video_url && <div className="rounded-lg border border-surface2 p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-sm font-medium">{isUploadedMedia(profile.video_url) ? 'Текущее видео' : 'Старая ссылка на видео'}</p>

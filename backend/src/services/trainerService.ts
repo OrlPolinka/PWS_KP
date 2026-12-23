@@ -15,7 +15,7 @@ export class TrainerService {
   static async getTrainerById(id: string, includeUnpublished = false): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findById(id);
     if (!trainer || !trainer.is_active || (!includeUnpublished && !trainer.is_published)) {
-      throw new Error('Trainer not found');
+      throw new Error('Тренер не найден');
     }
     return trainer;
   }
@@ -23,7 +23,7 @@ export class TrainerService {
   static async getTrainerByUserId(userId: string): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findByUserId(userId);
     if (!trainer) {
-      throw new Error('Trainer profile not found');
+      throw new Error('Профиль тренера не найден');
     }
     return trainer;
   }
@@ -36,16 +36,16 @@ export class TrainerService {
     this.validateExperience(data.experience_years);
     const user = await UserRepository.findById(userId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role !== 'trainer') {
-      throw new Error('User must have trainer role');
+      throw new Error('Пользователь должен иметь роль тренера');
     }
 
     const existing = await TrainerRepository.findByUserId(userId);
     if (existing) {
-      throw new Error('Trainer profile already exists');
+      throw new Error('Профиль тренера уже существует');
     }
 
     const trainer = await TrainerRepository.create({
@@ -71,7 +71,7 @@ export class TrainerService {
     this.validateExperience(data.experience_years);
     const trainer = await TrainerRepository.findById(id);
     if (!trainer) {
-      throw new Error('Trainer not found');
+      throw new Error('Тренер не найден');
     }
     if (data.specialization !== undefined) {
       await ScheduleRepository.validateTrainerSpecialization(id, data.specialization);
@@ -93,7 +93,7 @@ export class TrainerService {
     };
     const updated = await TrainerRepository.update(id, allowedData);
     if (!updated) {
-      throw new Error('Failed to update trainer');
+      throw new Error('Не удалось обновить тренера');
     }
 
     return (await TrainerRepository.findById(id)) || updated;
@@ -102,7 +102,7 @@ export class TrainerService {
   static async deleteTrainer(id: string): Promise<void> {
     const trainer = await TrainerRepository.findById(id);
     if (!trainer) {
-      throw new Error('Trainer not found');
+      throw new Error('Тренер не найден');
     }
     if (trainer.is_published) {
       throw new Error('Сначала переместите профиль тренера в архив');
@@ -117,20 +117,20 @@ export class TrainerService {
 
   static async updateMyProfile(userId: string, data: Partial<TrainerProfile>): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findByUserId(userId);
-    if (!trainer) throw new Error('Trainer profile not found');
+    if (!trainer) throw new Error('Профиль тренера не найден');
     return TrainerService.updateTrainer(trainer.id, data);
   }
 
   static async addProfileMedia(userId: string, mediaUrls: string[]): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findByUserId(userId);
-    if (!trainer) throw new Error('Trainer profile not found');
+    if (!trainer) throw new Error('Профиль тренера не найден');
     const gallery = Array.isArray(trainer.gallery) ? trainer.gallery : [];
     return TrainerService.updateTrainer(trainer.id, { gallery: [...gallery, ...mediaUrls] });
   }
 
   static async saveProfileMedia(userId: string, photoUrl: string | undefined, mediaUrls: string[]): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findByUserId(userId);
-    if (!trainer) throw new Error('Trainer profile not found');
+    if (!trainer) throw new Error('Профиль тренера не найден');
     const data: Partial<TrainerProfile> = {};
     if (photoUrl !== undefined) data.photo_url = photoUrl;
     if (mediaUrls.length) {
@@ -142,7 +142,7 @@ export class TrainerService {
 
   static async removeProfileMedia(userId: string, mediaUrl: string, kind: 'photo' | 'gallery'): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findByUserId(userId);
-    if (!trainer) throw new Error('Trainer profile not found');
+    if (!trainer) throw new Error('Профиль тренера не найден');
 
     if (kind === 'photo') {
       if (trainer.photo_url !== mediaUrl) throw new Error('Фото профиля не найдено');
@@ -166,12 +166,12 @@ export class TrainerService {
     }
     const trainer = await TrainerRepository.findById(id);
     if (!trainer) {
-      throw new Error('Trainer not found');
+      throw new Error('Тренер не найден');
     }
 
     const updated = await TrainerRepository.setPublished(id, isPublished);
     if (!updated) {
-      throw new Error('Failed to update trainer publication status');
+      throw new Error('Не удалось обновить статус публикации тренера');
     }
 
     return updated;

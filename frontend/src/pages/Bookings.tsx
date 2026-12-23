@@ -297,11 +297,6 @@ const BookingsPage = () => {
             </div>
           )}
           {bookingError && <p role="alert" className="card mb-4 border-error text-error">{bookingError}</p>}
-          {memberships.length > 0 && (
-            <p className="mb-4 text-sm text-textSecondary">
-              Если у вас несколько абонементов, занятие спишется с самого старого подходящего активного абонемента.
-            </p>
-          )}
           <div className="mb-4 grid grid-cols-1 gap-3 border-y border-surface2 py-4 sm:grid-cols-2">
             <label className="text-sm">Поиск по занятию, тренеру или залу<input className="input mt-1" value={scheduleSearch} onChange={(event) => setScheduleSearch(event.target.value)} /></label>
             <p className="text-xs text-textSecondary sm:col-span-2">Поиск и выбранные фильтры применяются одновременно, поэтому несовпадающие условия могут дать пустой результат.</p>

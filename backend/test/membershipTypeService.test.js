@@ -35,7 +35,7 @@ test('membership type read operations return one type and filtered collections',
   assert.deepEqual(filtersReceived, { is_active: true });
 
   stub(MembershipTypeRepository, 'findById', async () => null);
-  await assert.rejects(MembershipTypeService.getMembershipTypeById(99), /Membership type not found/);
+  await assert.rejects(MembershipTypeService.getMembershipTypeById(99), /Тип абонемента не найден/);
 });
 
 test('membership type create and update validate data before persistence', async () => {
@@ -87,12 +87,12 @@ test('membership type create and update reject invalid values without writing', 
   stub(DanceStyleRepository, 'findById', async () => ({ id: 7, is_active: true }));
 
   const invalidCases = [
-    { field: 'name', value: '   ', error: /Name cannot be empty/ },
-    { field: 'price', value: -1, error: /Price must be non-negative/ },
-    { field: 'price', value: Number.NaN, error: /Price must be non-negative/ },
-    { field: 'visit_count', value: 0, error: /Visit count must be positive/ },
-    { field: 'duration_days', value: 0, error: /Duration must be positive/ },
-    { field: 'duration_days', value: 1.5, error: /Duration must be positive/ },
+    { field: 'name', value: '   ', error: /Название не может быть пустым/ },
+    { field: 'price', value: -1, error: /Цена не может быть отрицательной/ },
+    { field: 'price', value: Number.NaN, error: /Цена не может быть отрицательной/ },
+    { field: 'visit_count', value: 0, error: /Количество посещений должно быть положительным/ },
+    { field: 'duration_days', value: 0, error: /Срок действия должен быть положительным/ },
+    { field: 'duration_days', value: 1.5, error: /Срок действия должен быть положительным/ },
   ];
 
   for (const scenario of invalidCases) {
@@ -155,7 +155,7 @@ test('membership type delete archives, active state changes, and permanent delet
 
   await assert.rejects(
     MembershipTypeService.permanentlyDeleteMembershipType(4),
-    /Archive the membership type/
+    /Перед окончательным удалением тип абонемента нужно архивировать/
   );
   assert.equal(deleteCount, 0);
   await MembershipTypeService.deleteMembershipType(4);

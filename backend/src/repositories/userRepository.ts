@@ -103,7 +103,7 @@ export class UserRepository {
         await client.query('COMMIT');
         return null;
       }
-      if (user.role !== 'client') throw new Error('Only client accounts can be deleted this way');
+      if (user.role !== 'client') throw new Error('Таким способом можно удалить только аккаунты клиентов');
 
       await client.query(
         'DELETE FROM messages WHERE sender_id = $1 OR receiver_id = $1',
@@ -123,7 +123,7 @@ export class UserRepository {
         'DELETE FROM users WHERE id = $1 AND role = $2 RETURNING id',
         [id, 'client']
       );
-      if (!deleted.rowCount) throw new Error('Failed to delete client account');
+      if (!deleted.rowCount) throw new Error('Не удалось удалить аккаунт клиента');
 
       await client.query('COMMIT');
       return { photo_url: user.photo_url };

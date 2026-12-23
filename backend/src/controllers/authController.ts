@@ -55,7 +55,7 @@ export class AuthController {
       };
       const email = profile.emails?.[0]?.value;
       if (!email) {
-        throw new Error('Google account did not provide an email address');
+        throw new Error('Аккаунт Google не предоставил адрес электронной почты');
       }
       const result = await AuthService.googleLogin({
         email,

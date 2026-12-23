@@ -26,7 +26,7 @@ export class PaymentService {
       secretKey.includes('...') ||
       !secretKey.startsWith('sk_test_')
     ) {
-      throw new Error('Stripe test mode requires a real test secret key with the sk_test_ prefix.');
+      throw new Error('Тестовый режим Stripe требует настоящий тестовый секретный ключ с префиксом sk_test_.');
     }
     return new Stripe(secretKey);
   }
@@ -44,7 +44,7 @@ export class PaymentService {
         signal: controller.signal,
       });
       if (!response.ok) {
-        throw new Error(`NBRB exchange-rate request failed with status ${response.status}`);
+        throw new Error(`Не удалось получить курс НБРБ: запрос завершился со статусом ${response.status}`);
       }
 
       const rates = await response.json() as NbrbRate[];
@@ -55,7 +55,7 @@ export class PaymentService {
         !Number.isFinite(usdRate.Cur_Scale) ||
         usdRate.Cur_Scale <= 0
       ) {
-        throw new Error('NBRB USD exchange rate is unavailable or invalid');
+        throw new Error('Курс доллара НБРБ недоступен или некорректен');
       }
 
       const result: CachedUsdRate = {
@@ -73,17 +73,17 @@ export class PaymentService {
   static async createMembershipCheckout(userId: string, membershipTypeId: number) {
     const user = await UserRepository.findById(userId);
     if (!user || user.role !== 'client' || !user.is_active) {
-      throw new Error('Active client account required');
+      throw new Error('Требуется активный аккаунт клиента');
     }
 
     const membershipType = await MembershipTypeRepository.findById(membershipTypeId);
     if (!membershipType || !membershipType.is_active) {
-      throw new Error('Active membership type not found');
+      throw new Error('Активный тип абонемента не найден');
     }
 
     const priceByn = Number(membershipType.price);
     if (!Number.isFinite(priceByn) || priceByn <= 0) {
-      throw new Error('Membership price must be a positive amount');
+      throw new Error('Цена абонемента должна быть положительной');
     }
 
     if (config.stripe.mode === 'mock') {
@@ -107,13 +107,13 @@ export class PaymentService {
     }
 
     if (!config.stripe.webhookSecret) {
-      throw new Error('Stripe webhook is not configured. Set STRIPE_WEBHOOK_SECRET.');
+      throw new Error('Webhook Stripe не настроен. Укажите STRIPE_WEBHOOK_SECRET.');
     }
     const stripe = this.getStripe();
     const rate = await this.getNbrbUsdRate();
     const amountUsdCents = Math.round((priceByn / rate.bynPerUsd) * 100);
     if (amountUsdCents < 50) {
-      throw new Error('Converted price is below Stripe minimum of 0.50 USD');
+      throw new Error('Конвертированная цена ниже минимальной для Stripe суммы 0.50 USD');
     }
 
     const amountUsd = amountUsdCents / 100;
@@ -157,7 +157,7 @@ export class PaymentService {
         },
       });
 
-      if (!session.url) throw new Error('Stripe did not return a Checkout URL');
+      if (!session.url) throw new Error('Stripe не вернул URL страницы оплаты');
       await PaymentRepository.setCheckoutSession(payment.id, session.id);
       return { mode: 'stripe' as const, payment_id: payment.id, session_id: session.id, url: session.url };
     } catch (error) {
@@ -168,7 +168,7 @@ export class PaymentService {
 
   static async getPaymentStatus(paymentId: string, userId: string) {
     const payment = await PaymentRepository.findStatus(paymentId, userId);
-    if (!payment) throw new Error('Payment not found');
+    if (!payment) throw new Error('Платёж не найден');
     return payment;
   }
 
@@ -178,7 +178,7 @@ export class PaymentService {
     status: 'succeeded' | 'failed'
   ): Promise<void> {
     if (config.stripe.mode !== 'mock' || config.nodeEnv === 'production') {
-      throw new Error('Local test payments are disabled');
+      throw new Error('Локальные тестовые платежи отключены');
     }
     await PaymentRepository.processPaymentResult(
       paymentId,
@@ -193,9 +193,9 @@ export class PaymentService {
 
   static constructWebhookEvent(payload: Buffer, signature: string | undefined): Stripe.Event {
     if (!config.stripe.webhookSecret) {
-      throw new Error('Stripe is not configured. Set STRIPE_WEBHOOK_SECRET.');
+      throw new Error('Stripe не настроен. Укажите STRIPE_WEBHOOK_SECRET.');
     }
-    if (!signature) throw new Error('Missing Stripe signature');
+    if (!signature)     throw new Error('Отсутствует подпись Stripe');
     return this.getStripe().webhooks.constructEvent(payload, signature, config.stripe.webhookSecret);
   }
 
@@ -209,7 +209,7 @@ export class PaymentService {
 
       const paymentId = session.metadata?.payment_id;
       if (!paymentId || !session.id || session.amount_total === null || !session.currency) {
-        throw new Error('Stripe Checkout session is missing required payment data');
+        throw new Error('В сессии оплаты Stripe отсутствуют обязательные данные платежа');
       }
 
       await PaymentRepository.processPaymentResult(
@@ -229,7 +229,7 @@ export class PaymentService {
     ) {
       const session = event.data.object as Stripe.Checkout.Session;
       const paymentId = session.metadata?.payment_id;
-      if (!paymentId) throw new Error('Stripe Checkout session has no payment ID');
+      if (!paymentId)       throw new Error('Сессия оплаты Stripe не содержит идентификатор платежа');
       await PaymentRepository.processPaymentResult(paymentId, 'stripe', session.id, 'failed');
     }
   }

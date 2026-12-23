@@ -5,7 +5,7 @@ export class MembershipService {
   static async getMembershipById(id: string): Promise<Membership> {
     const membership = await MembershipRepository.findById(id);
     if (!membership) {
-      throw new Error('Membership not found');
+      throw new Error('Абонемент не найден');
     }
     return membership;
   }
@@ -13,11 +13,11 @@ export class MembershipService {
   static async getClientMemberships(clientId: string, filters?: { status?: string }): Promise<Membership[]> {
     const user = await UserRepository.findById(clientId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role !== 'client') {
-      throw new Error('User must be a client');
+      throw new Error('Пользователь должен быть клиентом');
     }
 
     return MembershipRepository.findByClientId(clientId, filters);
@@ -76,16 +76,16 @@ export class MembershipService {
   static async cancelMembership(id: string, clientId: string): Promise<Membership> {
     const membership = await MembershipRepository.findById(id);
     if (!membership || membership.client_id !== clientId) {
-      throw new Error('Membership not found');
+      throw new Error('Абонемент не найден');
     }
 
     if (membership.status !== 'active') {
-      throw new Error('Membership is not active');
+      throw new Error('Абонемент неактивен');
     }
 
     const updated = await MembershipRepository.update(id, { status: 'cancelled' });
     if (!updated) {
-      throw new Error('Failed to cancel membership');
+      throw new Error('Не удалось отменить абонемент');
     }
 
     return updated;

@@ -9,7 +9,7 @@ export class BookingService {
   static async getBookingById(id: string): Promise<Booking> {
     const booking = await BookingRepository.findById(id);
     if (!booking) {
-      throw new Error('Booking not found');
+      throw new Error('Запись не найдена');
     }
     return booking;
   }
@@ -17,11 +17,11 @@ export class BookingService {
   static async getClientBookings(clientId: string, filters?: { status?: string }): Promise<Booking[]> {
     const user = await UserRepository.findById(clientId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role !== 'client') {
-      throw new Error('User must be a client');
+      throw new Error('Пользователь должен быть клиентом');
     }
 
     return BookingRepository.findByClientId(clientId, filters);
@@ -93,36 +93,36 @@ export class BookingService {
   }): Promise<Booking> {
     const user = await UserRepository.findById(data.client_id);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role !== 'client') {
-      throw new Error('User must be a client');
+      throw new Error('Пользователь должен быть клиентом');
     }
 
     const schedule = await ScheduleRepository.findById(data.schedule_id);
     if (!schedule) {
-      throw new Error('Schedule not found');
+      throw new Error('Занятие не найдено');
     }
 
     if (schedule.status !== 'scheduled') {
-      throw new Error('Cannot book a cancelled or completed class');
+      throw new Error('Нельзя записаться на отменённое или завершённое занятие');
     }
 
     const requestedDate = new Date(`${data.class_date}T00:00:00Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data.class_date) || Number.isNaN(requestedDate.getTime())) {
-      throw new Error('A valid class date is required');
+      throw new Error('Укажите корректную дату занятия');
     }
     if (requestedDate.toISOString().slice(0, 10) !== data.class_date) {
-      throw new Error('A valid class date is required');
+      throw new Error('Укажите корректную дату занятия');
     }
     const requestedDay = requestedDate.getUTCDay() || 7;
     if (requestedDay !== schedule.day_of_week) {
-      throw new Error('Selected date does not match the weekly class day');
+      throw new Error('Выбранная дата не соответствует дню занятия в расписании');
     }
     const requestedStart = new Date(`${data.class_date}T${schedule.start_time}`);
     if (requestedStart.getTime() <= Date.now()) {
-      throw new Error('Cannot book a class in the past');
+      throw new Error('Нельзя записаться на прошедшее занятие');
     }
 
     const existingBooking = await BookingRepository.findByClientAndSchedule(
@@ -131,7 +131,7 @@ export class BookingService {
       data.class_date
     );
     if (existingBooking && existingBooking.status === 'booked') {
-      throw new Error('Already booked for this class');
+      throw new Error('Вы уже записаны на это занятие');
     }
 
     if (await BookingRepository.hasOverlappingBooking(
@@ -140,12 +140,12 @@ export class BookingService {
       schedule.start_time,
       schedule.end_time
     )) {
-      throw new Error('You already have a booking that overlaps this class');
+      throw new Error('У вас уже есть запись на занятие в это время');
     }
 
     const capacity = await ScheduleRepository.checkCapacity(data.schedule_id, data.class_date);
     if (capacity.current >= capacity.max) {
-      throw new Error('Class is fully booked');
+      throw new Error('На занятие больше нет свободных мест');
     }
 
     const booking = await BookingRepository.create(data);
@@ -155,25 +155,25 @@ export class BookingService {
   static async cancelBooking(bookingId: string, cancelledBy: string): Promise<Booking> {
     const booking = await BookingRepository.findById(bookingId);
     if (!booking) {
-      throw new Error('Booking not found');
+      throw new Error('Запись не найдена');
     }
 
     if (booking.status !== 'booked') {
-      throw new Error('Booking cannot be cancelled');
+      throw new Error('Запись нельзя отменить');
     }
 
     const user = await UserRepository.findById(cancelledBy);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role === 'client' && booking.client_id !== cancelledBy) {
-      throw new Error('Clients can only cancel their own bookings');
+      throw new Error('Клиент может отменять только свои записи');
     }
 
     const cancelled = await BookingRepository.cancel(bookingId, cancelledBy);
     if (!cancelled) {
-      throw new Error('Failed to cancel booking');
+      throw new Error('Не удалось отменить запись');
     }
 
     return cancelled;
@@ -182,20 +182,20 @@ export class BookingService {
   static async checkInBooking(bookingId: string, checkedInBy: string): Promise<Booking> {
     const booking = await BookingRepository.findById(bookingId);
     if (!booking) {
-      throw new Error('Booking not found');
+      throw new Error('Запись не найдена');
     }
 
     if (booking.status !== 'booked') {
-      throw new Error('Booking is not active');
+      throw new Error('Запись неактивна');
     }
 
     if (booking.checked_in) {
-      throw new Error('Client already checked in');
+      throw new Error('Клиент уже отметил своё посещение');
     }
 
     const checkedIn = await BookingRepository.checkIn(bookingId, checkedInBy);
     if (!checkedIn) {
-      throw new Error('Failed to check in client');
+      throw new Error('Не удалось отметить посещение клиента');
     }
 
     return checkedIn;
@@ -204,11 +204,11 @@ export class BookingService {
   static async getClientVisitHistory(clientId: string, limit?: number): Promise<any[]> {
     const user = await UserRepository.findById(clientId);
     if (!user) {
-      throw new Error('User not found');
+      throw new Error('Пользователь не найден');
     }
 
     if (user.role !== 'client') {
-      throw new Error('User must be a client');
+      throw new Error('Пользователь должен быть клиентом');
     }
 
     return BookingRepository.getClientVisitHistory(clientId, limit);

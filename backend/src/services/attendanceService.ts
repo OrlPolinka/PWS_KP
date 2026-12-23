@@ -9,21 +9,21 @@ export class AttendanceService {
   }): Promise<any> {
     const booking = await BookingRepository.findById(data.booking_id);
     if (!booking) {
-      throw new Error('Booking not found');
+      throw new Error('Запись не найдена');
     }
 
     if (booking.status !== 'booked') {
-      throw new Error('Cannot mark attendance for non-booked classes');
+      throw new Error('Посещение можно отметить только для активной записи');
     }
 
     const schedule = await ScheduleRepository.findById(booking.schedule_id);
     if (!schedule || schedule.trainer_id !== data.trainer_id) {
-      throw new Error('Attendance can only be marked for your own class');
+      throw new Error('Посещение можно отметить только на своём занятии');
     }
 
     const existing = await AttendanceRepository.findByBookingId(data.booking_id);
     if (existing) {
-      throw new Error('Attendance already marked for this booking');
+      throw new Error('Посещение уже отмечено для этой записи');
     }
 
     return AttendanceRepository.create(data);
@@ -32,7 +32,7 @@ export class AttendanceService {
   static async getAttendanceById(id: number): Promise<any> {
     const attendance = await AttendanceRepository.findById(id);
     if (!attendance) {
-      throw new Error('Attendance record not found');
+      throw new Error('Запись о посещении не найдена');
     }
     return attendance;
   }
@@ -43,7 +43,7 @@ export class AttendanceService {
   }): Promise<any[]> {
     const trainer = await TrainerRepository.findById(trainerId);
     if (!trainer) {
-      throw new Error('Trainer not found');
+      throw new Error('Тренер не найден');
     }
 
     return AttendanceRepository.findByTrainerId(trainerId, filters);
@@ -55,11 +55,11 @@ export class AttendanceService {
   }): Promise<any> {
     const trainer = await TrainerRepository.findByUserId(trainerId);
     if (!trainer) {
-      throw new Error('Trainer not found');
+      throw new Error('Тренер не найден');
     }
 
     const updated = await AttendanceRepository.update(id, trainer.id, data);
-    if (!updated) throw new Error('Failed to update attendance');
+    if (!updated) throw new Error('Не удалось обновить данные о посещении');
     return updated;
   }
 }

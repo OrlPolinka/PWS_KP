@@ -89,7 +89,7 @@ export class TrainerRepository {
         'DELETE FROM users WHERE id = (SELECT user_id FROM trainers WHERE id = $1)',
         [id]
       );
-      if (!result.rowCount) throw new Error('Trainer not found');
+      if (!result.rowCount) throw new Error('Тренер не найден');
       await client.query('COMMIT');
       return true;
     } catch (error) {
