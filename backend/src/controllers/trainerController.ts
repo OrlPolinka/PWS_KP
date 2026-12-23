@@ -59,7 +59,7 @@ export class TrainerController {
 
   static async saveProfileMedia(req: Request, res: Response) {
     const files = (req.files || {}) as { [fieldname: string]: Express.Multer.File[] };
-    const uploadedFiles = [...(files.photo || []), ...(files.media || [])];
+    const uploadedFiles = [...(files.photo || []), ...(files.media || []), ...(files.main_video || [])];
     try {
       const photo = files.photo?.[0];
       if (photo && photo.size > 5 * 1024 * 1024) {
@@ -68,14 +68,19 @@ export class TrainerController {
 
       const trainer = await TrainerService.getMyProfile(req.user!.userId);
       const media = (files.media || []).map((file) => trainerMediaUrl(file.filename));
+      const mainVideo = files.main_video?.[0];
       const result = await TrainerService.saveProfileMedia(
         req.user!.userId,
         photo ? trainerMediaUrl(photo.filename) : undefined,
-        media
+        media,
+        mainVideo ? trainerMediaUrl(mainVideo.filename) : undefined
       );
 
       if (photo && trainer.photo_url && trainer.photo_url !== result.photo_url) {
         removeTrainerMediaFile(trainer.photo_url);
+      }
+      if (mainVideo && trainer.video_url && trainer.video_url !== result.video_url) {
+        removeTrainerMediaFile(trainer.video_url);
       }
       res.status(201).json(result);
     } catch (error: any) {

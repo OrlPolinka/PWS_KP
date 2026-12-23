@@ -128,11 +128,12 @@ export class TrainerService {
     return TrainerService.updateTrainer(trainer.id, { gallery: [...gallery, ...mediaUrls] });
   }
 
-  static async saveProfileMedia(userId: string, photoUrl: string | undefined, mediaUrls: string[]): Promise<TrainerProfile> {
+  static async saveProfileMedia(userId: string, photoUrl: string | undefined, mediaUrls: string[], mainVideoUrl?: string): Promise<TrainerProfile> {
     const trainer = await TrainerRepository.findByUserId(userId);
     if (!trainer) throw new Error('Профиль тренера не найден');
     const data: Partial<TrainerProfile> = {};
     if (photoUrl !== undefined) data.photo_url = photoUrl;
+    if (mainVideoUrl !== undefined) data.video_url = mainVideoUrl;
     if (mediaUrls.length) {
       const gallery = Array.isArray(trainer.gallery) ? trainer.gallery : [];
       data.gallery = [...gallery, ...mediaUrls];

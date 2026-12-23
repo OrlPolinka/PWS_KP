@@ -12,7 +12,7 @@ router.post(
   '/me/media',
   authenticate,
   authorize('trainer'),
-  trainerMediaUpload.fields([{ name: 'photo', maxCount: 1 }, { name: 'media', maxCount: 8 }]),
+  trainerMediaUpload.fields([{ name: 'photo', maxCount: 1 }, { name: 'media', maxCount: 8 }, { name: 'main_video', maxCount: 1 }]),
   TrainerController.saveProfileMedia
 );
 router.delete('/me/media', authenticate, authorize('trainer'), TrainerController.removeProfileMedia);

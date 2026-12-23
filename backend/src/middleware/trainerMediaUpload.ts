@@ -30,7 +30,9 @@ export const trainerMediaUpload = multer({
   fileFilter: (_req, file, callback) => {
     const extension = file.fieldname === 'photo'
       ? profilePhotoExtensions[file.mimetype]
-      : mediaExtensions[file.mimetype];
+      : file.fieldname === 'main_video'
+        ? (file.mimetype === 'video/mp4' || file.mimetype === 'video/webm' ? mediaExtensions[file.mimetype] : undefined)
+        : mediaExtensions[file.mimetype];
     if (!extension) {
       callback(new Error('Разрешены только изображения JPEG, PNG, WebP, GIF и видео MP4, WebM'));
       return;

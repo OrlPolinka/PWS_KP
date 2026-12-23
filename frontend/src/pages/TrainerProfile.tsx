@@ -85,7 +85,7 @@ const TrainerProfilePage = () => {
     }
   };
 
-  const uploadMedia = async (files: FileList | null, field: 'photo' | 'media' = 'media') => {
+  const uploadMedia = async (files: FileList | null, field: 'photo' | 'media' | 'main_video' = 'media') => {
     if (!files?.length) return;
     const selected = Array.from(files);
     if (field === 'photo' && selected[0].size > 5 * 1024 * 1024) {
@@ -98,6 +98,14 @@ const TrainerProfilePage = () => {
     }
     if (field === 'media' && selected.length > 8) {
       setError('За раз можно загрузить не более 8 файлов.');
+      return;
+    }
+    if (field === 'main_video' && (selected.length !== 1 || !/\.(mp4|webm)$/i.test(selected[0].name))) {
+      setError('Для основного видео выберите один файл MP4 или WebM.');
+      return;
+    }
+    if (field === 'main_video' && selected[0].size > 25 * 1024 * 1024) {
+      setError('Основное видео не должно превышать 25 МБ.');
       return;
     }
     const payload = new FormData();
@@ -228,6 +236,13 @@ const TrainerProfilePage = () => {
               ? <video src={normalizeMediaUrl(profile.video_url)} poster="/media-placeholder.svg" controls className="max-h-96 w-full rounded-lg bg-black" />
               : <img src={normalizeMediaUrl(profile.video_url)} alt={`Медиа ${profile.full_name}`} onError={showMediaPlaceholder} className="max-h-96 w-full rounded-lg object-cover" />
             : <p className="text-sm text-textSecondary">Чтобы хранить видео локально, выберите исходный файл с компьютера и загрузите его в галерею.</p>}
+        </div>}
+        {!profile.video_url && <div className="rounded-lg border border-dashed border-surface2 p-4">
+          <p className="mb-3 text-sm font-medium">Основное видео не выбрано</p>
+          <label className="btn btn-primary flex w-fit cursor-pointer items-center gap-2">
+            Загрузить текущее видео
+            <input type="file" accept="video/mp4,video/webm" className="sr-only" onChange={(event) => { void uploadMedia(event.target.files, 'main_video'); event.target.value = ''; }} />
+          </label>
         </div>}
         {error && <p role="alert" className="text-error">{error}</p>}
         <button type="submit" disabled={saving} className="btn btn-primary flex items-center gap-2 disabled:opacity-50"><Save size={17} />{saving ? 'Сохранение...' : 'Сохранить профиль'}</button>
