@@ -67,7 +67,7 @@ test('deleteClientAccount rejects non-client accounts without deleting related d
 
   await assert.rejects(
     UserRepository.deleteClientAccount('client-id'),
-    /Only client accounts can be deleted this way/
+    /Таким способом можно удалить только аккаунты клиентов/
   );
 
   assert.equal(calls.some((call) => call.text.trimStart().startsWith('DELETE FROM')), false);

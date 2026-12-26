@@ -55,7 +55,7 @@ test('permanent deletion is limited to archived membership types', async () => {
   MembershipTypeRepository.findById = async () => ({ id: 2, is_active: true });
   await assert.rejects(
     MembershipTypeService.permanentlyDeleteMembershipType(2),
-    /Archive the membership type before deleting it permanently/
+    /Перед окончательным удалением тип абонемента нужно архивировать/
   );
 
   let deletedId;
