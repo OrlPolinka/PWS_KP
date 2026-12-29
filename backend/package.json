@@ -34,7 +34,8 @@
     "passport-google-oauth20": "^2.0.0",
     "pg": "^8.11.3",
     "qrcode": "^1.5.3",
-    "stripe": "^23.0.0"
+    "stripe": "^23.0.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -47,6 +48,7 @@
     "@types/passport-google-oauth20": "^2.0.14",
     "@types/pg": "^8.10.9",
     "@types/qrcode": "^1.5.5",
+    "@types/ws": "^8.18.2",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.3.3"

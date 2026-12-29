@@ -1,4 +1,5 @@
 import 'express-async-errors';
+import { createServer } from 'http';
 import express, { Application } from 'express';
 import path from 'path';
 import cors from 'cors';
@@ -10,6 +11,7 @@ import { errorHandler } from './middleware/errorHandler';
 import routes from './routes';
 import { PaymentController } from './controllers';
 import { BookingService } from './services';
+import { createMessageWebSocketServer } from './websocket/messageWebSocket';
 
 const app: Application = express();
 
@@ -54,7 +56,10 @@ app.use(errorHandler);
 
 const PORT = config.port;
 
-app.listen(PORT, () => {
+const server = createServer(app);
+createMessageWebSocketServer(server);
+
+server.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
   console.log(`Environment: ${config.nodeEnv}`);
 

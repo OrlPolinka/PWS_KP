@@ -47,8 +47,25 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
+const getMessageWebSocketUrl = (token: string) => {
+  const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
+  let protocol: string;
+  let host: string;
+
+  if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
+    const parsed = new URL(apiUrl);
+    protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+    host = parsed.host;
+  } else {
+    protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    host = window.location.host;
+  }
+
+  return `${protocol}//${host}/ws?token=${encodeURIComponent(token)}`;
+};
+
 const ChatPage = () => {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { confirm, dialog } = useActionDialog();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [contacts, setContacts] = useState<ChatContact[]>([]);
@@ -74,6 +91,87 @@ const ChatPage = () => {
   const [chatError, setChatError] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const botMessagesEndRef = useRef<HTMLDivElement>(null);
+  const socketRef = useRef<WebSocket | null>(null);
+  const selectedUserIdRef = useRef<string | null>(null);
+
+  const sendWebSocketAction = (payload: object) => {
+    if (socketRef.current?.readyState !== WebSocket.OPEN) {
+      setChatError('Соединение чата не установлено');
+      return false;
+    }
+    socketRef.current.send(JSON.stringify(payload));
+    return true;
+  };
+
+  useEffect(() => {
+    selectedUserIdRef.current = selectedUser?.id || null;
+  }, [selectedUser?.id]);
+
+  useEffect(() => {
+    if (!token) return;
+
+    let stopped = false;
+    let reconnectTimer: number | undefined;
+
+    const connect = () => {
+      const socket = new WebSocket(getMessageWebSocketUrl(token));
+      socketRef.current = socket;
+
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.event === 'error') {
+            setChatError(payload.message || 'Ошибка WebSocket');
+            setSending(false);
+            return;
+          }
+          if (payload.event === 'message_created') {
+            const message = payload.message as Message;
+            if (message.sender_id === user?.id || message.receiver_id === user?.id) {
+              const otherId = message.sender_id === user?.id ? message.receiver_id : message.sender_id;
+              if (otherId === selectedUserIdRef.current) {
+                setMessages((current) => current.some((item) => item.id === message.id)
+                  ? current
+                  : [...current, message]);
+              }
+            }
+            if (message.sender_id === user?.id) {
+              setSending(false);
+              setNewMessage('');
+            }
+            void fetchConversations();
+          } else if (payload.event === 'message_updated') {
+            const message = payload.message as Message;
+            setMessages((current) => current.map((item) => item.id === message.id ? message : item));
+            void fetchConversations();
+          } else if (payload.event === 'message_deleted') {
+            setMessages((current) => current.filter((item) => item.id !== payload.message_id));
+            void fetchConversations();
+          } else if (payload.event === 'conversation_read') {
+            setMessages((current) => current.map((message) =>
+              message.receiver_id === payload.reader_id ? { ...message, is_read: true } : message
+            ));
+            void fetchConversations();
+          }
+        } catch {
+          setChatError('Получен некорректный ответ сервера чата');
+        }
+      };
+
+      socket.onclose = () => {
+        socketRef.current = null;
+        if (!stopped) reconnectTimer = window.setTimeout(connect, 3000);
+      };
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      socketRef.current?.close();
+      socketRef.current = null;
+    };
+  }, [token, user?.id]);
 
   useEffect(() => {
     if (!selectedBot || user?.role !== 'client') return;
@@ -116,8 +214,6 @@ const ChatPage = () => {
 
   useEffect(() => {
     void fetchConversations();
-    const interval = window.setInterval(() => void fetchConversations(), 30000);
-    return () => window.clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -166,7 +262,14 @@ const ChatPage = () => {
           (message) => message.receiver_id === user?.id && !message.is_read
         );
         if (hasUnreadMessages) {
-          await api.patch(`/messages/dialog/${selectedUser.id}/read`);
+          if (socketRef.current?.readyState === WebSocket.OPEN) {
+            socketRef.current.send(JSON.stringify({
+              action: 'mark_conversation_read',
+              other_user_id: selectedUser.id,
+            }));
+          } else {
+            await api.patch(`/messages/dialog/${selectedUser.id}/read`);
+          }
           loadedMessages = loadedMessages.map((message) =>
             message.receiver_id === user?.id ? { ...message, is_read: true } : message
           );
@@ -184,10 +287,8 @@ const ChatPage = () => {
     };
 
     void loadMessages(true);
-    const interval = window.setInterval(() => void loadMessages(false), 30000);
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
     };
   }, [selectedUser?.id, user?.id]);
 
@@ -232,17 +333,12 @@ const ChatPage = () => {
 
     setSending(true);
     setChatError('');
-    try {
-      const response = await api.post<Message>('/messages', {
-        receiver_id: selectedUser.id,
-        content: newMessage.trim(),
-      });
-      setMessages((current) => [...current, response.data]);
-      setNewMessage('');
-      void fetchConversations();
-    } catch (error) {
-      setChatError(getErrorMessage(error, 'Не удалось отправить сообщение'));
-    } finally {
+    const sent = sendWebSocketAction({
+      action: 'send_message',
+      receiver_id: selectedUser.id,
+      content: newMessage.trim(),
+    });
+    if (!sent) {
       setSending(false);
     }
   };
@@ -250,29 +346,20 @@ const ChatPage = () => {
   const saveEdit = async (messageId: number) => {
     if (!editingContent.trim()) return;
     setChatError('');
-    try {
-      const response = await api.put<Message>(`/messages/${messageId}`, {
-        content: editingContent.trim(),
-      });
-      setMessages((current) => current.map((message) => message.id === messageId ? response.data : message));
+    if (sendWebSocketAction({
+      action: 'edit_message',
+      message_id: messageId,
+      content: editingContent.trim(),
+    })) {
       setEditingId(null);
       setEditingContent('');
-      void fetchConversations();
-    } catch (error) {
-      setChatError(getErrorMessage(error, 'Не удалось изменить сообщение'));
     }
   };
 
   const deleteMessage = async (message: Message) => {
     if (!await confirm('Удалить это сообщение?')) return;
     setChatError('');
-    try {
-      await api.delete(`/messages/${message.id}`);
-      setMessages((current) => current.filter((item) => item.id !== message.id));
-      void fetchConversations();
-    } catch (error) {
-      setChatError(getErrorMessage(error, 'Не удалось удалить сообщение'));
-    }
+    sendWebSocketAction({ action: 'delete_message', message_id: message.id });
   };
 
   const formatTime = (dateString: string) => new Date(dateString).toLocaleTimeString('ru-RU', {

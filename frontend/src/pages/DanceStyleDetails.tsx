@@ -87,7 +87,10 @@ const DanceStyleDetailsPage = () => {
     setUploading(true);
     setError('');
     try {
-      const response = await api.post<DanceStyle>(`/dance-styles/${style.id}/media`, formData);
+      const response = await api.post<DanceStyle>(`/dance-styles/${style.id}/media`, formData, {
+        headers: { 'Content-Type': undefined },
+        timeout: 120000,
+      });
       setStyle(response.data);
     } catch (uploadError: any) {
       setError(uploadError.response?.data?.error || 'Не удалось загрузить фото или видео.');
